@@ -1,0 +1,159 @@
+@import "tailwindcss";
+@import "@fontsource-variable/anek-latin/standard.css";
+@import "@fontsource-variable/anek-devanagari/standard.css";
+
+/*
+ * The line (rekha) is the one loud element. Everything the agent says sits on its left,
+ * on the dimmer ground. Everything PayRekha has checked sits on its right.
+ * Vermilion means the line itself, or money that got past it. It never marks a safe result.
+ */
+:root {
+  --ground: #edf3f1;
+  --outside: #dfe8e5;
+  --surface: #fbfdfc;
+  --ink: #10292b;
+  --muted: #486062;
+  --rule: #c3d1ce;
+  --peacock: #00646a;
+  --on-peacock: #ffffff;
+  --line: #cf321d;
+  --haldi: #7d5200;
+  --haldi-fill: #f3c14b;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --ground: #102426;
+  --outside: #0a191b;
+  --surface: #183033;
+  --ink: #e6f0ee;
+  --muted: #a3b9b7;
+  --rule: #345054;
+  --peacock: #6bcac8;
+  --on-peacock: #07282a;
+  --line: #ff6f56;
+  --haldi: #f3c14b;
+  --haldi-fill: #f3c14b;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-outside: var(--outside);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-peacock: var(--peacock);
+  --color-on-peacock: var(--on-peacock);
+  --color-line: var(--line);
+  --color-haldi: var(--haldi);
+  --color-haldi-fill: var(--haldi-fill);
+  --font-sans: "Anek Latin Variable", "Anek Devanagari Variable", sans-serif;
+  --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  body {
+    @apply bg-ground font-sans text-ink antialiased;
+    font-size: 1.0625rem;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    accent-color: var(--peacock);
+    caret-color: var(--line);
+  }
+  ::selection {
+    background: var(--haldi-fill);
+    color: #10292b;
+  }
+  :focus-visible {
+    outline: 3px solid var(--peacock);
+    outline-offset: 2px;
+  }
+  h1,
+  h2,
+  h3 {
+    font-weight: 650;
+    font-stretch: 108%;
+    line-height: 1.15;
+    text-wrap: balance;
+    letter-spacing: -0.01em;
+  }
+  h1 {
+    font-size: 1.875rem;
+  }
+  h2 {
+    font-size: 1.3125rem;
+  }
+  h3 {
+    font-size: 1.0625rem;
+  }
+  button:not(:disabled),
+  [role="button"],
+  summary {
+    cursor: pointer;
+  }
+  a {
+    text-underline-offset: 0.2em;
+  }
+  th {
+    font-weight: 550;
+    text-align: left;
+  }
+}
+
+@layer components {
+  .button {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-ink/60 px-4 font-semibold whitespace-nowrap transition-colors;
+  }
+  .button:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--ink) 9%, transparent);
+  }
+  .button:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+  .button-main {
+    @apply border-peacock bg-peacock text-on-peacock;
+  }
+  .button-main:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--peacock) 84%, var(--ink));
+  }
+  .field {
+    @apply block min-h-11 w-full rounded-md border border-muted bg-surface px-3 py-2;
+  }
+  .field:hover {
+    @apply border-ink;
+  }
+  .amount {
+    font-stretch: 88%;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  /* The two sides of the line. On narrow screens the line turns horizontal. */
+  .sides {
+    @apply grid grid-cols-1;
+  }
+  .sides > .outside {
+    @apply border-b-4 border-line bg-outside;
+  }
+  @media (width >= 60rem) {
+    .sides {
+      grid-template-columns: var(--split, 5fr) 7fr;
+    }
+    .sides > .outside {
+      @apply border-r-4 border-b-0;
+    }
+  }
+  .sides.no-guard > .outside {
+    border-style: dashed;
+    border-color: var(--muted);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
