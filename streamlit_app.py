@@ -118,14 +118,15 @@ def mandate_strip(mandate: dict[str, Any]) -> str:
 
 def live_demo() -> None:
     visitor = get_visitor()
-    choose, access, bank, go = st.columns([4, 4, 3, 2], vertical_alignment="bottom")
-    chosen = choose.selectbox("What happens in the shop", list(SCENARIOS), index=1,
-                              format_func=lambda key: SCENARIOS[key].title)
-    mode = access.segmented_control("Payment access", ["With PayRekha", "Without guard"],
-                                    default="With PayRekha", required=True)
+    controls = st.container(horizontal=True, vertical_alignment="bottom", gap="medium")
+    chosen = controls.selectbox("What happens in the shop", list(SCENARIOS), index=1,
+                                format_func=lambda key: SCENARIOS[key].title, width=320)
+    mode = controls.segmented_control("Payment access", ["With PayRekha", "Without guard"],
+                                      default="With PayRekha", required=True, width="content")
     guarded = mode == "With PayRekha"
-    silent = bank.checkbox("Bank takes the money, then goes silent", disabled=not guarded)
-    pressed = go.button("Run the agent", type="primary", width="stretch")
+    silent = controls.checkbox("Bank takes the money, then goes silent", disabled=not guarded,
+                               width="content")
+    pressed = controls.button("Run the agent", type="primary", width=180)
     scenario = SCENARIOS[chosen]
     strip = st.empty()
     strip.html(mandate_strip(visitor.get("/mandates")[0]))

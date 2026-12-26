@@ -53,7 +53,6 @@ jobs:
         with: { python-version: "3.13", cache: pip }
       - run: pip install ".[dev]" && playwright install --with-deps chromium
       - run: docker compose up --build --detach --wait web
-      - run: docker compose up --detach worker agent
       - run: pytest -q -m e2e
       - if: failure()
         run: docker compose logs --tail 200

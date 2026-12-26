@@ -61,6 +61,7 @@ services:
       DEMO_PASSWORD: ${DEMO_PASSWORD:-demo-password}
     depends_on:
       postgres: { condition: service_healthy }
+      mock-shop: { condition: service_started }
     networks: [data, shop]
 
   api:
@@ -77,6 +78,7 @@ services:
     depends_on:
       setup: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
+      agent: { condition: service_started }
     networks: [data, bank, agent, web]
     healthcheck:
       <<: *health
@@ -91,6 +93,7 @@ services:
       BANK_URL: http://mock-bank:8003
     depends_on:
       setup: { condition: service_completed_successfully }
+      mock-bank: { condition: service_started }
     networks: [data, bank]
 
   # The agent shares no network with the database, Redis or the bank.
@@ -112,6 +115,7 @@ services:
     ports: ["127.0.0.1:5173:8080"]
     depends_on:
       api: { condition: service_healthy }
+      worker: { condition: service_started }
     networks: [web]
 
 networks:

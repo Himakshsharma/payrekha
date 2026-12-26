@@ -2,6 +2,9 @@
 
 **The line your AI agent can't cross.** *Rekha* means "line".
 
+**[Try the live demo](https://payrekha.streamlit.app)**. No sign-in. If it was asleep, the first start
+takes about a minute.
+
 PayRekha sits between an AI shopping agent and the money. You set a mandate: how much, which shops,
 what kind of goods, until when. The agent can only *propose* a payment. Fixed rules decide whether
 to allow it, block it or ask you. Allowed money then moves through a double-entry ledger that
