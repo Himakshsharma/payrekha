@@ -10,33 +10,98 @@ showErrorDetails = "none"
 
 [theme]
 base = "light"
-primaryColor = "#00646a"
-backgroundColor = "#edf3f1"
-secondaryBackgroundColor = "#fbfdfc"
-textColor = "#10292b"
-borderColor = "#c3d1ce"
-linkColor = "#00646a"
-baseRadius = "6px"
+primaryColor = "#21419a"
+backgroundColor = "#fcfdfe"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#25282d"
+borderColor = "#5b626c"
+linkColor = "#21419a"
+baseRadius = "3px"
+baseFontSize = 17
 showWidgetBorder = true
-font = "Anek, sans-serif"
-headingFont = "Anek, sans-serif"
+font = "Tiro, Georgia, serif"
+headingFont = "Kalam, cursive"
 
 [[theme.fontFaces]]
-family = "Anek"
-url = "app/static/anek-latin-latin-standard-normal.woff2"
-weight = "100 800"
+family = "Kalam"
+url = "app/static/kalam-latin-400-normal.woff2"
+weight = 400
 style = "normal"
+unicodeRange = "U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212"
 
 [[theme.fontFaces]]
-family = "Anek"
-url = "app/static/anek-latin-latin-ext-standard-normal.woff2"
-weight = "100 800"
+family = "Kalam"
+url = "app/static/kalam-latin-ext-400-normal.woff2"
+weight = 400
 style = "normal"
-unicodeRange = "U+0100-02BA, U+1E00-1E9F, U+20A0-20C0"
+unicodeRange = "U+0100-012F, U+0139-017E, U+02C7, U+20A8, U+20B9-20BA"
 
 [[theme.fontFaces]]
-family = "Anek"
-url = "app/static/anek-devanagari-devanagari-standard-normal.woff2"
-weight = "100 800"
+family = "Kalam"
+url = "app/static/kalam-devanagari-400-normal.woff2"
+weight = 400
 style = "normal"
+unicodeRange = "U+0900-097F, U+200C-200D, U+25CC"
+
+[[theme.fontFaces]]
+family = "Kalam"
+url = "app/static/kalam-latin-700-normal.woff2"
+weight = 700
+style = "normal"
+unicodeRange = "U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212"
+
+[[theme.fontFaces]]
+family = "Kalam"
+url = "app/static/kalam-latin-ext-700-normal.woff2"
+weight = 700
+style = "normal"
+unicodeRange = "U+0100-012F, U+0139-017E, U+02C7, U+20A8, U+20B9-20BA"
+
+[[theme.fontFaces]]
+family = "Kalam"
+url = "app/static/kalam-devanagari-700-normal.woff2"
+weight = 700
+style = "normal"
+unicodeRange = "U+0900-097F, U+200C-200D, U+25CC"
+
+[[theme.fontFaces]]
+family = "Tiro"
+url = "app/static/tiro-devanagari-hindi-latin-400-normal.woff2"
+weight = 400
+style = "normal"
+unicodeRange = "U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212"
+
+[[theme.fontFaces]]
+family = "Tiro"
+url = "app/static/tiro-devanagari-hindi-latin-ext-400-normal.woff2"
+weight = 400
+style = "normal"
+unicodeRange = "U+0100-012F, U+0139-017E, U+02C7, U+20A8, U+20B9-20BA"
+
+[[theme.fontFaces]]
+family = "Tiro"
+url = "app/static/tiro-devanagari-hindi-devanagari-400-normal.woff2"
+weight = 400
+style = "normal"
+unicodeRange = "U+0900-097F, U+200C-200D, U+25CC"
+
+[[theme.fontFaces]]
+family = "Tiro"
+url = "app/static/tiro-devanagari-hindi-latin-400-italic.woff2"
+weight = 400
+style = "italic"
+unicodeRange = "U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212"
+
+[[theme.fontFaces]]
+family = "Tiro"
+url = "app/static/tiro-devanagari-hindi-latin-ext-400-italic.woff2"
+weight = 400
+style = "italic"
+unicodeRange = "U+0100-012F, U+0139-017E, U+02C7, U+20A8, U+20B9-20BA"
+
+[[theme.fontFaces]]
+family = "Tiro"
+url = "app/static/tiro-devanagari-hindi-devanagari-400-italic.woff2"
+weight = 400
+style = "italic"
 unicodeRange = "U+0900-097F, U+200C-200D, U+25CC"
