@@ -14,3 +14,4 @@ attacks/results/e2e-*.json
 test-results/
 *.db
 *.egg-info/
+dump.rdb
