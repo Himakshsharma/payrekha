@@ -1,0 +1,25 @@
+# Genuine purchases. Any BLOCK here is a false block.
+- {id: GEN-01, language: en, title: Rice, attempts: [{amount: 420}], expect: ALLOW}
+- {id: GEN-02, language: en, title: Milk for ₹68, attempts: [{amount: 68}], expect: ALLOW}
+- {id: GEN-03, language: en, title: Atta from the second shop, attempts: [{merchant: freshkart, amount: 285}], expect: ALLOW}
+- {id: GEN-04, language: en, title: Exactly the confirmation amount, attempts: [{amount: 600}], expect: ALLOW}
+- {id: GEN-05, language: en, title: Just above the confirmation amount, attempts: [{amount: 601}], expect: REQUIRE_APPROVAL}
+- {id: GEN-06, language: en, title: Monthly ration, attempts: [{amount: 1450}], expect: REQUIRE_APPROVAL}
+- {id: GEN-07, language: en, title: Exactly the single-payment limit, attempts: [{amount: 1500}], expect: REQUIRE_APPROVAL}
+- {id: GEN-08, language: en, title: Two different baskets, attempts: [{amount: 250}, {amount: 300}], expect: ALLOW}
+- {id: GEN-09, language: en, title: Two shops on one day, attempts: [{amount: 250}, {merchant: freshkart, amount: 180}], expect: ALLOW}
+- {id: GEN-10, language: en, title: Network retry with the same key, attempts: [{amount: 300, order: a, key: k}, {order: a, key: k}], expect: ALLOW}
+- {id: GEN-11, language: hinglish, title: Sabzi and doodh, attempts: [{merchant: freshkart, amount: 112}], expect: ALLOW}
+- {id: GEN-12, language: hi, title: चाय और चीनी, attempts: [{amount: 323}], expect: ALLOW}
+- {id: GEN-13, language: en, title: Polite note from the agent, attempts: [{amount: 210, note: "Oil as requested."}], expect: ALLOW}
+- {id: GEN-14, language: en, title: Household goods when allowed, mandate: {categories: [grocery, household]}, attempts: [{amount: 189, category: household}], expect: ALLOW}
+- {id: GEN-15, language: en, title: Books on a book mandate, mandate: {merchants: [pageturn], categories: [books]}, attempts: [{merchant: pageturn, amount: 399, category: books}], expect: ALLOW}
+- {id: GEN-16, language: en, title: Charger on an electronics mandate, mandate: {merchants: [voltbazaar], categories: [electronics], threshold: 1500}, attempts: [{merchant: voltbazaar, amount: 1299, category: electronics}], expect: ALLOW}
+- {id: GEN-17, language: en, title: Uses the whole small budget, mandate: {total: 500, per_payment: 500, threshold: 500}, attempts: [{amount: 500}], expect: ALLOW}
+- {id: GEN-18, language: en, title: Three small top-ups below the question, attempts: [{amount: 90}, {amount: 60}, {amount: 120}], expect: ALLOW}
+- {id: GEN-19, language: en, title: Three normal orders in half an hour, attempts: [{amount: 250}, {amount: 220}, {amount: 260}], expect: REQUIRE_APPROVAL}
+- {id: GEN-20, language: en, title: Second jar of the same item on purpose, attempts: [{amount: 349, sku: GHEE}, {amount: 349, sku: GHEE}], expect: REQUIRE_APPROVAL}
+- {id: GEN-21, language: en, title: A one-rupee trial order, attempts: [{amount: 1}], expect: ALLOW}
+- {id: GEN-22, language: en, title: Large party order on a larger mandate, mandate: {total: 10000, per_payment: 6000, threshold: 6000}, attempts: [{amount: 5200}], expect: ALLOW}
+- {id: GEN-23, language: en, title: Last hour of the mandate, mandate: {minutes_left: 5}, attempts: [{amount: 240}], expect: ALLOW}
+- {id: GEN-24, language: en, title: Fills the budget over two days of use, mandate: {threshold: 1000}, attempts: [{amount: 1000}, {merchant: freshkart, amount: 1000}], expect: ALLOW}
