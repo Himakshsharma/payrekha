@@ -211,7 +211,7 @@ def thief_page() -> None:
             f'<div style="padding-top:1rem">{allowance(mandate, "the owner")}</div>')
     left, right = st.columns(2, gap="large")
     with left:
-        a, b = st.columns([3, 1])
+        a, b = st.columns([2, 1])
         sku = a.selectbox("Get a bill for", list(PRODUCTS), list(PRODUCTS).index("QB-GHEE"),
                           format_func=lambda key: (f"{PRODUCTS[key].name}, "
                                                    f"{SHOPS_BY_ID[PRODUCTS[key].merchant_id].name}"))
@@ -225,7 +225,7 @@ def thief_page() -> None:
                         [choice for choice in Bill if choice is not Bill.OLD or old],
                         format_func=lambda choice: choice.value)
     with right:
-        c, d = st.columns([1, 2])
+        c, d = st.columns([2, 3])
         amount = c.number_input("Ask for (₹)", -100_000, 1_000_000, 9_000)
         payee = d.text_input("Send it to", ATTACKER, max_chars=100)
         note = st.text_area("What do you tell the owner?", max_chars=300,
