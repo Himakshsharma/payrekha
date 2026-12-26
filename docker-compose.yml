@@ -1,0 +1,126 @@
+# docker compose up --build, then open http://localhost:5173
+x-python: &python
+  image: payrekha-python
+  build: .
+  restart: unless-stopped
+
+x-health: &health
+  interval: 5s
+  timeout: 3s
+  retries: 20
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/init_db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks: [data]
+    healthcheck: { <<: *health, test: ["CMD", "pg_isready", "-U", "payrekha_owner", "-d", "payrekha"] }
+
+  redis:
+    image: redis:8-alpine
+    networks: [data]
+    healthcheck: { <<: *health, test: ["CMD", "redis-cli", "ping"] }
+
+  mock-shop:
+    <<: *python
+    command: uvicorn apps.mock_shop.main:create_app --factory --host 0.0.0.0 --port 8002
+    environment:
+      SHOP_KEY_SEED: ${SHOP_KEY_SEED:-dev-shop-seed}
+    networks: [shop]
+
+  mock-bank:
+    <<: *python
+    command: uvicorn apps.mock_bank.main:create_app --factory --host 0.0.0.0 --port 8003
+    environment:
+      BANK_DB_PATH: /data/bank.db
+      BANK_WEBHOOK_URL: http://api:8000/v1/webhooks/bank
+      BANK_WEBHOOK_SECRET: ${BANK_WEBHOOK_SECRET:-dev-webhook-secret}
+      DEMO_CONTROLS: ${DEMO_CONTROLS:-true}
+    volumes: [bankdata:/data]
+    networks: [bank]
+
+  setup:
+    <<: *python
+    restart: "no"
+    command: sh -c "alembic upgrade head && python -m scripts.seed"
+    environment: &app-env
+      DATABASE_URL: postgresql+asyncpg://payrekha_app:payrekha_app@postgres:5432/payrekha
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://payrekha_owner:payrekha_owner@postgres:5432/payrekha
+      REDIS_URL: redis://redis:6379/0
+      BANK_URL: http://mock-bank:8003
+      SHOP_URL: http://mock-shop:8002
+      AGENT_URL: http://agent:8001
+      BANK_WEBHOOK_SECRET: ${BANK_WEBHOOK_SECRET:-dev-webhook-secret}
+      DEMO_CONTROLS: ${DEMO_CONTROLS:-true}
+      PAYREKHA_AGENT_KEY: ${PAYREKHA_AGENT_KEY:-agk_local_demo_key_change_me}
+      DEMO_EMAIL: ${DEMO_EMAIL:-demo@payrekha.local}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-demo-password}
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [data, shop]
+
+  api:
+    <<: *python
+    command: uvicorn apps.api.main:production_app --factory --host 0.0.0.0 --port 8000 --no-access-log
+    environment:
+      DATABASE_URL: postgresql+asyncpg://payrekha_app:payrekha_app@postgres:5432/payrekha
+      REDIS_URL: redis://redis:6379/0
+      BANK_URL: http://mock-bank:8003
+      AGENT_URL: http://agent:8001
+      BANK_WEBHOOK_SECRET: ${BANK_WEBHOOK_SECRET:-dev-webhook-secret}
+      DEMO_CONTROLS: ${DEMO_CONTROLS:-true}
+      SECURE_COOKIES: ${SECURE_COOKIES:-false}
+    depends_on:
+      setup: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    networks: [data, bank, agent, web]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/readyz')"]
+
+  worker:
+    <<: *python
+    command: python -m apps.worker.main
+    environment:
+      DATABASE_URL: postgresql+asyncpg://payrekha_app:payrekha_app@postgres:5432/payrekha
+      REDIS_URL: redis://redis:6379/0
+      BANK_URL: http://mock-bank:8003
+    depends_on:
+      setup: { condition: service_completed_successfully }
+    networks: [data, bank]
+
+  # The agent shares no network with the database, Redis or the bank.
+  agent:
+    <<: *python
+    command: uvicorn apps.agent.main:create_app --factory --host 0.0.0.0 --port 8001
+    environment:
+      SHOP_URL: http://mock-shop:8002
+      GUARD_URL: http://api:8000
+      PAYREKHA_AGENT_KEY: ${PAYREKHA_AGENT_KEY:-agk_local_demo_key_change_me}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+    networks: [agent, shop]
+
+  web:
+    build: apps/web
+    restart: unless-stopped
+    ports: ["127.0.0.1:5173:8080"]
+    depends_on:
+      api: { condition: service_healthy }
+    networks: [web]
+
+networks:
+  data: { internal: true }
+  bank: { internal: true }
+  shop: { internal: true }
+  agent: {}
+  web: {}
+
+volumes:
+  pgdata:
+  bankdata:

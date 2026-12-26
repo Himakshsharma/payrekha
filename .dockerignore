@@ -1,0 +1,12 @@
+.git
+.venv
+.run
+**/node_modules
+**/dist
+**/__pycache__
+.*_cache
+.hypothesis
+.env
+docs
+tests
+loadtest
