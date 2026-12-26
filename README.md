@@ -38,6 +38,21 @@ docker compose run --rm setup python -m scripts.reset_demo
 ```
 
 <details>
+<summary>Run the hosted Streamlit version</summary>
+
+A smaller interface on the same engine. `packages.txt` and `requirements.txt` are for this version.
+On Debian or Ubuntu, as a normal user (PostgreSQL refuses to run as root):
+
+```bash
+sudo apt install postgresql redis-server
+pip install -r requirements.txt
+streamlit run streamlit_app.py
+```
+
+See [decision 0009](docs/decisions/0009-hosted-demo.md).
+</details>
+
+<details>
 <summary>Run without Docker</summary>
 
 You need Python 3.13, Node 22, PostgreSQL 16 and Redis on localhost, and a Unix shell (on Windows,

@@ -1,0 +1,71 @@
+"""One browser session is one user, with its own wallet, agent, mandate and history."""
+
+import secrets
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import httpx
+from argon2 import PasswordHasher
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from core import mandates
+from core.crypto import hash_token, new_token
+from core.ledger import service as ledger
+from core.models import Agent, User
+from hosted.runtime import API_PORT, Runtime, url
+
+FUNDS_PAISE = 2_500_000
+
+
+class ApiProblem(Exception):
+    """A message that can be shown to the person as it is."""
+
+
+class Visitor:
+    def __init__(self, runtime: Runtime) -> None:
+        email, password = f"{uuid.uuid4().hex}@visitor.local", secrets.token_urlsafe(24)
+        self.agent_key = new_token("agk")
+        self.agent_id = uuid.uuid4()
+        hashed = PasswordHasher().hash(password)
+
+        async def work(session: AsyncSession) -> None:
+            user = User(id=uuid.uuid4(), email=email, password_hash=hashed, is_operator=False)
+            session.add(user)
+            await session.flush()
+            session.add(Agent(id=self.agent_id, user_id=user.id, name="Shopping agent",
+                              key_hash=hash_token(self.agent_key)))
+            await session.flush()
+            await ledger.open_accounts(session, user.id)
+            await ledger.post(session, "FUNDS_ADDED", user.id, FUNDS_PAISE, memo="Demo funds")
+            now = datetime.now(UTC)
+            await mandates.create(session, user.id, self.agent_id, mandates.Limits(
+                purpose="Groceries for today", total_limit_paise=200_000,
+                per_payment_limit_paise=150_000, approval_threshold_paise=60_000,
+                allowed_merchants=["quickbasket", "freshkart"], allowed_categories=["grocery"],
+                max_payments_per_hour=10, valid_from=now, expires_at=now + timedelta(days=1)))
+
+        runtime.wait_for(runtime.db.tx(work))
+        self.client = httpx.Client(base_url=f"{url(API_PORT)}/v1", timeout=15)
+        signed_in = self.post("/auth/login", {"email": email, "password": password})
+        self.client.headers["X-CSRF-Token"] = signed_in["csrf_token"]
+
+    def _send(self, method: str, path: str, **options: Any) -> Any:
+        try:
+            response = self.client.request(method, path, **options)
+        except httpx.HTTPError:
+            raise ApiProblem(
+                "PayRekha is not answering. Wait a few seconds and try again.") from None
+        if response.is_error:
+            try:
+                raise ApiProblem(response.json()["error"]["message"])
+            except (ValueError, KeyError):
+                raise ApiProblem("That did not work. Try again.") from None
+        return response.json()
+
+    def get(self, path: str) -> Any:
+        return self._send("GET", path)
+
+    def post(self, path: str, body: Any = None, key: str | None = None) -> Any:
+        headers = {"Idempotency-Key": key} if key else {}
+        return self._send("POST", path, json=body, headers=headers)

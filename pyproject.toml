@@ -56,12 +56,13 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Header", "fastapi.Query"]
 "tests/*" = ["S101", "S105", "S106", "ASYNC221"]
 "core/**" = ["S101"]
 "attacks/*" = ["S101", "ASYNC240"]
+"hosted/*" = ["S101"]
 "apps/**" = ["S101", "S105", "S108"]
 "core/ledger/service.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.13"
-packages = ["core", "apps", "attacks", "ml", "scripts"]
+packages = ["core", "apps", "attacks", "ml", "scripts", "hosted"]
 ignore_missing_imports = true
 check_untyped_defs = true
 warn_unused_ignores = true

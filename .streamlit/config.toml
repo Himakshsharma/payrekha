@@ -1,0 +1,42 @@
+[server]
+enableStaticServing = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+showErrorDetails = "none"
+
+[theme]
+base = "light"
+primaryColor = "#00646a"
+backgroundColor = "#edf3f1"
+secondaryBackgroundColor = "#fbfdfc"
+textColor = "#10292b"
+borderColor = "#c3d1ce"
+linkColor = "#00646a"
+baseRadius = "6px"
+showWidgetBorder = true
+font = "Anek, sans-serif"
+headingFont = "Anek, sans-serif"
+
+[[theme.fontFaces]]
+family = "Anek"
+url = "app/static/anek-latin-latin-standard-normal.woff2"
+weight = "100 800"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Anek"
+url = "app/static/anek-latin-latin-ext-standard-normal.woff2"
+weight = "100 800"
+style = "normal"
+unicodeRange = "U+0100-02BA, U+1E00-1E9F, U+20A0-20C0"
+
+[[theme.fontFaces]]
+family = "Anek"
+url = "app/static/anek-devanagari-devanagari-standard-normal.woff2"
+weight = "100 800"
+style = "normal"
+unicodeRange = "U+0900-097F, U+200C-200D, U+25CC"
