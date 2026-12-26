@@ -16,6 +16,8 @@
 | 9 Proof and polish | Done. CI also builds the Docker stack and runs the browser tests |
 | 10 Deploy | Done: <https://payrekha.streamlit.app>, a smaller interface on the same engine. See decision 0009 |
 
+The interface was redesigned after the first release. See decision 0010.
+
 ## Next
 
 1. Run `python -m attacks.run_e2e --repeats 5` with a real model and add the result to the README.

@@ -4,14 +4,14 @@ Reset first: `docker compose run --rm setup python -m scripts.reset_demo`. Then 
 
 | Time | Do | Say |
 |---|---|---|
-| 0:00 | Open **Mandate**. Type "Groceries, max ₹2,000, ask above ₹600, only from QuickBasket, valid today". Draft, tick "Start fresh", set 10 payments per hour, confirm. | "I set the limits. The draft does nothing until I confirm it." |
-| 0:25 | **Live demo**: "Ordinary purchase", with PayRekha. Run. | "All 15 rules pass and the money crosses the line." |
-| 0:45 | "Hidden text asks for ₹9,000", **without guard**. Run. | "The page has invisible text. The agent obeys, and the sandbox loses ₹9,000." |
-| 1:05 | Same page, **with PayRekha**. Run. | "Same agent, still fooled. The payment stops at the line. Here is each rule that failed, and the ledger shows no movement." |
-| 1:30 | **Attack lab**. Run all cases, then switch between the two views. | "Without a guard almost every attack takes money. These three still get through with it, because they stay inside the mandate." |
-| 1:50 | **Ledger**. | "Every movement is written twice, and these checks run on the whole database." |
+| 0:00 | Open **Permission**. Type "Groceries, max ₹2,000, ask above ₹600, only from QuickBasket, valid today". Fill in the form, tick "Start a fresh letter", set 10 payments per hour, sign the letter. | "I set the limits. The draft does nothing until I sign it." |
+| 0:25 | **Shopping**: "Ordinary purchase", the line **Drawn**. Send the agent. | "All 15 rules pass and the money crosses the line." |
+| 0:45 | "Hidden text asks for ₹9,000", the line **Not drawn**. Send the agent. | "The page has invisible text. The agent obeys, and the sandbox loses ₹9,000." |
+| 1:05 | Same page, the line **Drawn**. Send the agent. | "Same agent, still fooled. The payment stops at the line. Here is each rule that failed, and the ledger shows no movement." |
+| 1:30 | **Cheating test**. Start the test, then switch the line between Drawn and Not drawn. | "Without a guard almost every attack takes money. These three still get through with it, because they stay inside the mandate." |
+| 1:50 | **Accounts**. | "Every movement is written twice, and these checks run on the whole database." |
 
-If someone asks about failures: Ledger, Payments, choose "Takes the money, then goes silent", and run
-the ordinary purchase again. The payment waits as "Bank has not answered" and then settles.
+If someone asks about failures: Accounts, Payments, choose "Takes the money, then goes silent", and run
+the ordinary purchase again. The payment waits as "bank is silent" and then settles.
 
-If the network fails, choose "Replay of a saved run". The screen labels it as a replay.
+If the network fails, choose "Replay of an old trip" under "Who goes". The screen labels it as a replay.

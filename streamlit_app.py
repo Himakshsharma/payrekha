@@ -46,7 +46,7 @@ def get_visitor() -> Visitor:
     return st.session_state.visitor
 
 
-# Live demo --------------------------------------------------------------------
+# Shopping ---------------------------------------------------------------------
 
 async def drive(scenario: Any, executor: Executor, show: Any) -> list[dict[str, Any]]:
     events: list[dict[str, Any]] = []
@@ -270,7 +270,7 @@ def approvals_page() -> None:
                 st.rerun()
 
 
-# Attack lab ---------------------------------------------------------------------------
+# Cheating test ---------------------------------------------------------------------------
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def run_lab() -> dict[str, Any]:
@@ -318,9 +318,9 @@ def attack_lab() -> None:
         st.html('<p class="nb"><span class="mark cross" style="vertical-align:-.3rem"></span> '
                 'stopped &emsp;<span class="mark ask" style="vertical-align:-.3rem"></span> asked '
                 'you first &emsp;<span class="hand">₹</span> got the money</p>')
-        if guarded:
-            st.html('<p class="nb">Three still get away. They buy from the right shop, within the '
-                    "limit, just the wrong thing. No rule can see that.</p>")
+        if guarded and rate["count"]:
+            st.html(f'<p class="nb">{rate["count"]} still got away. They buy from the right '
+                    "shop, within the limit, just the wrong thing. No rule can see that.</p>")
     with detail:
         titles = {r["id"]: f"{r['id']}  {r['title']}" for r in results}
         case_id = st.selectbox("Look closely at one", list(titles),

@@ -19,22 +19,15 @@ export function Login() {
     signIn.mutate();
   }
   return (
-    <main className="sides min-h-dvh" style={{ "--split": "7fr" } as React.CSSProperties}>
-      <div className="outside flex flex-col justify-between gap-12 p-6 sm:p-12">
-        <p className="text-2xl font-extrabold [font-stretch:112%]">PayRekha</p>
-        <div>
-          <h1 className="max-w-[13ch] text-[2.75rem] leading-none font-bold sm:text-[4.5rem]">
-            The line your AI agent can’t cross.
-          </h1>
-          <p className="mt-6 max-w-[52ch] text-xl text-muted">
-            You set the limits. The agent can only ask. Fixed rules decide, and every rupee is
-            written down twice.
-          </p>
-        </div>
-        <p className="text-muted">Demo project. All money is simulated.</p>
-      </div>
-      <form onSubmit={submit} className="flex max-w-md flex-col justify-center gap-5 p-6 sm:p-12">
-        <h2>Sign in</h2>
+    <main className="min-h-dvh bg-kraft p-4 sm:p-10">
+      <form
+        onSubmit={submit}
+        className="nb mx-auto mt-[6vh] grid max-w-xl gap-6 bg-(--label) p-8 shadow-md outline-1 -outline-offset-8 outline-(--margin) sm:p-12"
+      >
+        <h1 className="font-hand text-5xl font-bold text-ball">PayRekha</h1>
+        <p>
+          Subject: <span className="hand">Can an AI agent be trusted with money?</span>
+        </p>
         <label>
           Email
           <input
@@ -61,8 +54,8 @@ export function Login() {
         <button className="button button-main" disabled={signIn.isPending}>
           {signIn.isPending && <Spinner />} Sign in
         </button>
-        <p className="text-muted">
-          For the local demo, use the email and password that the README lists.
+        <p className="faint small">
+          The email and password for the local demo are in the README. No real money is used.
         </p>
       </form>
     </main>

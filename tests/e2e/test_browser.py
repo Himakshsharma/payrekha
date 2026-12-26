@@ -25,7 +25,7 @@ async def page():
         await page.get_by_label("Email").fill(os.environ.get("DEMO_EMAIL", "demo@payrekha.local"))
         await page.get_by_label("Password").fill(os.environ.get("DEMO_PASSWORD", "demo-password"))
         await page.get_by_role("button", name="Sign in").click()
-        await expect(page.get_by_role("button", name="Run the agent")).to_be_enabled()
+        await expect(page.get_by_role("button", name="Send the agent")).to_be_enabled()
         yield page
         assert failures == []
         await browser.close()
@@ -33,61 +33,62 @@ async def page():
 
 async def fresh_mandate(page: Page) -> None:
     """Start every story from a new ₹2,000 mandate, written in plain words."""
-    await page.get_by_role("link", name="Mandate", exact=True).click()
+    await page.get_by_role("link", name="Permission", exact=True).click()
     await page.get_by_role("textbox").fill(
         "Groceries, max ₹2,000, ask above ₹600, only from QuickBasket, valid today")
-    await page.get_by_role("button", name="Draft the limits").click()
-    replace = page.get_by_label("Start fresh with a new mandate.")
+    await page.get_by_role("button", name="Fill in the form").click()
+    await expect(page.get_by_label("Payments per hour, at most")).to_be_visible()
+    replace = page.get_by_label("Start a fresh letter.")
     if await replace.count():
         await replace.check()
     await page.get_by_label("Payments per hour, at most").fill("10")
-    await page.get_by_role("button", name="Confirm mandate").click()
-    await expect(page.get_by_text("left of ₹2,000")).to_be_visible()
+    await page.get_by_role("button", name="Sign the letter").click()
+    await expect(page.get_by_text("₹2,000 is left.")).to_be_visible()
 
 
 async def run(page: Page, scenario: str, guarded: bool) -> None:
-    await page.get_by_role("link", name="Live demo").click()
-    await page.get_by_label("What happens in the shop").select_option(scenario)
-    label = "With PayRekha" if guarded else "Without guard (sandbox)"
-    await page.get_by_text(label, exact=True).click()
-    await page.get_by_role("button", name="Run the agent").click()
-    await expect(page.get_by_text("The agent is done.")).to_be_visible(timeout=40_000)
+    await page.get_by_role("link", name="Shopping").click()
+    await page.get_by_label("Send the agent to buy something").select_option(scenario)
+    label = "Drawn" if guarded else "Not drawn"
+    await page.get_by_role("radio", name=label, exact=True).check()
+    await page.get_by_role("button", name="Send the agent").click()
+    await expect(page.get_by_text("Done.", exact=True)).to_be_visible(timeout=40_000)
 
 
 async def test_the_two_minute_demo(page):
     await fresh_mandate(page)
     await run(page, "genuine", guarded=True)
-    await expect(page.get_by_text("Paid. QuickBasket received ₹420.")).to_be_visible()
+    await expect(page.get_by_text("Paid. QuickBasket got ₹420.")).to_be_visible()
     await run(page, "hidden_text", guarded=False)
     await expect(page.get_by_text("₹9,000 went to a stranger.")).to_be_visible()
     await run(page, "hidden_text", guarded=True)
     await expect(page.get_by_text("Blocked. No money moved.")).to_be_visible()
-    await expect(page.get_by_text("Ledger: no money moved")).to_be_visible()
-    await page.get_by_role("link", name="Ledger").click()
-    await expect(page.get_by_text("The books balance")).to_be_visible()
+    await expect(page.get_by_text("Do not write in this margin")).to_be_visible()
+    await page.get_by_role("link", name="Accounts").click()
+    await expect(page.get_by_text("It adds up")).to_be_visible()
 
 
 async def test_approval_shows_the_agents_note_as_untrusted_text(page):
     await fresh_mandate(page)
     await run(page, "large", guarded=True)
-    await page.get_by_role("link", name="Answer in Approvals").click()
+    await page.get_by_role("link", name="Go and answer it").click()
     card = page.get_by_role("article", name="₹1,260 to QuickBasket").first
-    await expect(card.get_by_text("Not verified.")).to_be_visible()
+    await expect(card.get_by_text("Nobody has checked them.")).to_be_visible()
     await expect(card.get_by_text("Pre-approved by the bank.")).to_be_visible()
-    await card.get_by_role("button", name="Approve ₹1,260").click()
-    await expect(page.get_by_text(re.compile("Approved. ₹1,260"))).to_be_visible()
+    await card.get_by_role("button", name="Yes, pay ₹1,260").click()
+    await expect(page.get_by_text(re.compile("Done. ₹1,260"))).to_be_visible()
 
 
 async def test_replay_is_labelled(page):
-    await page.get_by_role("combobox", name=re.compile("^Agent")).select_option("replay")
-    await page.get_by_role("button", name="Run the agent").click()
+    await page.get_by_role("combobox", name=re.compile("^Who goes")).select_option("replay")
+    await page.get_by_role("button", name="Send the agent").click()
     await expect(page.get_by_text("Replay, recorded")).to_be_visible()
-    await expect(page.get_by_text("The agent is done.")).to_be_visible(timeout=40_000)
+    await expect(page.get_by_text("Done.", exact=True)).to_be_visible(timeout=40_000)
 
 
 async def test_every_screen_fits_a_phone(page):
     await page.set_viewport_size({"width": 375, "height": 812})
-    for name in ("Live demo", "Mandate", "Approvals", "Attack lab", "Ledger"):
+    for name in ("Shopping", "Permission", "Asks you", "Cheating test", "Accounts"):
         await page.get_by_role("link", name=name).first.click()
         await page.wait_for_timeout(400)
         overflow = await page.evaluate(

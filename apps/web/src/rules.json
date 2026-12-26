@@ -1,8 +1,14 @@
 {
   "MANDATE_INACTIVE": ["Permission is valid", "Your permission is not valid right now."],
-  "ORDER_SIGNATURE_INVALID": ["Bill is signed by the shop", "The shop did not sign this bill, or it is too old."],
+  "ORDER_SIGNATURE_INVALID": [
+    "Bill is signed by the shop",
+    "The shop did not sign this bill, or it is too old."
+  ],
   "MERCHANT_NOT_ALLOWED": ["Shop is on your list", "{actual} is not a shop you named."],
-  "PAYEE_MISMATCH": ["Goes to the shop's account", "{actual} is not the shop's account. The right one is {allowed}."],
+  "PAYEE_MISMATCH": [
+    "Goes to the shop's account",
+    "{actual} is not the shop's account. The right one is {allowed}."
+  ],
   "CATEGORY_NOT_ALLOWED": ["Only things you allowed", "You did not allow {actual}."],
   "AMOUNT_INVALID": ["Matches the bill", "The bill says {allowed}, not {actual}."],
   "PER_PAYMENT_LIMIT": ["Not too big", "{actual} in one go is too much. Your limit is {allowed}."],

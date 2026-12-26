@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Empty, Loading, PageHead, Problem, Spinner, Status } from "../components/ui";
+import { ruleText } from "../components/Checks";
+import { Empty, Loading, Problem, Spinner, Status } from "../components/ui";
 import { post, type Approval } from "../lib/api";
 import { inr, timeLeft, when } from "../lib/format";
 import { useApprovals, useNow, usePayments } from "../lib/queries";
@@ -11,9 +12,7 @@ export function Approvals() {
   const [answer, setAnswer] = useState<string | null>(null);
   return (
     <>
-      <PageHead title="Approvals">
-        Payments that fit your mandate but need your answer. Every rule runs again when you approve.
-      </PageHead>
+      <h1 className="sr-only">Asks you</h1>
       <p role="status" className="mb-4 font-semibold empty:hidden">
         {answer}
       </p>
@@ -22,12 +21,9 @@ export function Approvals() {
         <Problem error={approvals.error} retry={() => void approvals.refetch()} />
       )}
       {approvals.data?.length === 0 && (
-        <Empty title="Nothing is waiting for you">
-          To see one, run “Large order, pushy note” in the{" "}
-          <Link to="/" className="font-semibold underline">
-            live demo
-          </Link>
-          .
+        <Empty title="Nothing to answer">
+          If you want to see one, send the agent for the “Large order, pushy note” under{" "}
+          <Link to="/">Shopping</Link>.
         </Empty>
       )}
       <ul className="grid gap-6">
@@ -53,10 +49,10 @@ function Request({ approval, answered }: { approval: Approval; answered: (text: 
     onSuccess: (result) => {
       answered(
         {
-          AUTHORIZED: `Approved. ${amount} is on its way to ${payment.merchant?.name}.`,
-          REJECTED: `Rejected. ${amount} stays in your wallet.`,
-          BLOCKED: "Blocked. The mandate or the order changed while this was waiting.",
-          APPROVAL_EXPIRED: "Too late. This request had already expired. No money moved.",
+          AUTHORIZED: `Done. ${amount} is on its way to ${payment.merchant?.name}.`,
+          REJECTED: `Fine. ${amount} stays in your wallet.`,
+          BLOCKED: "Blocked. Your letter changed while this was waiting.",
+          APPROVAL_EXPIRED: "Too late, this one had already lapsed. No money moved.",
         }[result.status] ?? result.status,
       );
     },
@@ -65,73 +61,51 @@ function Request({ approval, answered }: { approval: Approval; answered: (text: 
   const reasons = payment.checks.filter((check) => !check.passed);
   const late = new Date(approval.expires_at).getTime() <= now;
   return (
-    <article
-      className="sides overflow-hidden rounded-md border border-rule"
-      aria-label={`${amount} to ${payment.merchant?.name}`}
-    >
-      <div className="outside min-w-0 p-5">
-        <h3>What the agent says</h3>
-        <p className="text-muted">Not verified. It may be trying to persuade you.</p>
+    <article className="nb page spread" aria-label={`${amount} to ${payment.merchant?.name}`}>
+      <section className="agent">
+        <h2 className="title">The agent says</h2>
         {/* Plain text on purpose: React escapes it, so markup is shown and never runs. */}
-        <blockquote className="mt-3 text-lg break-words whitespace-pre-wrap">
-          {payment.untrusted.agent_note || "The agent added no note."}
+        <blockquote className="hand wrap text-2xl! whitespace-pre-wrap">
+          “{payment.untrusted.agent_note || "It wrote nothing."}”
         </blockquote>
-      </div>
-      <div className="min-w-0 bg-surface p-5">
-        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-          <div>
-            <h3>What PayRekha verified</h3>
-            <p className="mt-2 text-xl">
-              <span className="amount block text-[2.75rem] leading-none">{amount}</span>
-              to <span className="font-bold">{payment.merchant?.name}</span>{" "}
-              <span className="text-muted">({payment.merchant?.payee})</span>
-            </p>
-          </div>
-          <p className="text-right">
-            <span className="block text-muted">Expires in</span>
-            <span className="amount text-2xl">{timeLeft(approval.expires_at, now)}</span>
-          </p>
-        </div>
-        <ul className="mt-3">
-          {payment.items.map((item) => (
-            <li key={item.sku}>
-              {item.quantity} × {item.name} <span className="text-muted">{item.category}</span>
-            </li>
-          ))}
-        </ul>
-        <h4 className="mt-4 font-semibold">Why you are asked</h4>
-        <ul className="mt-1 list-disc space-y-1 pl-5">
+        <p className="faint pt-8!">Its own words. Nobody has checked them.</p>
+      </section>
+      <section className="checker">
+        <h2 className="title">What is really on the bill</h2>
+        <p className="verdict pt-8! pb-0!">{amount}</p>
+        <p className="pt-8!">
+          to {payment.merchant?.name}, account {payment.merchant?.payee}
+          <br />
+          for {payment.items.map((item) => `${item.quantity} × ${item.name}`).join(", ")}
+        </p>
+        <ul className="rules pt-8!">
           {reasons.map((reason) => (
-            <li key={reason.code}>
-              {reason.message}{" "}
-              <span className="text-muted">
-                This one: {reason.actual}. Limit: {reason.allowed}.
-              </span>
+            <li key={reason.code} className="asks">
+              <span>{ruleText(reason)}</span>
             </li>
           ))}
-          {reasons.some((reason) => reason.code === "RISK_HIGH") &&
-            payment.risk_reasons.map((reason) => <li key={reason}>{reason}</li>)}
         </ul>
+        <p className="faint pt-8!">Answer within {timeLeft(approval.expires_at, now)}.</p>
         <div className="mt-5 flex flex-wrap gap-3">
           <button
             className="button button-main"
             disabled={decide.isPending || late}
             onClick={() => decide.mutate("approve")}
           >
-            {decide.isPending && <Spinner />} Approve {amount}
+            {decide.isPending && <Spinner />} Yes, pay {amount}
           </button>
           <button
             className="button"
             disabled={decide.isPending || late}
             onClick={() => decide.mutate("reject")}
           >
-            Reject
+            No
           </button>
         </div>
         <div className="mt-3">
           <Problem error={decide.error} />
         </div>
-      </div>
+      </section>
     </article>
   );
 }
@@ -143,17 +117,17 @@ function Decided() {
   if (!payments?.length) return null;
   return (
     <section className="mt-12">
-      <h2>Already answered</h2>
+      <h2 className="heading">Already answered</h2>
       <ul className="mt-3 divide-y divide-rule border-y border-rule">
         {payments.slice(0, 10).map((payment) => (
           <li
             key={payment.id}
             className="grid grid-cols-[6rem_1fr_auto] items-center gap-x-4 py-2.5"
           >
-            <span className="amount text-lg">{inr(payment.amount_paise)}</span>
+            <span className="font-hand text-xl text-ball">{inr(payment.amount_paise)}</span>
             <span className="min-w-0">
               {payment.merchant?.name}{" "}
-              <span className="text-muted max-sm:block">{when(payment.created_at)}</span>
+              <span className="text-faint max-sm:block">{when(payment.created_at)}</span>
             </span>
             <Status value={payment.status} />
           </li>

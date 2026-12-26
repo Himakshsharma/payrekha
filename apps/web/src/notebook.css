@@ -231,7 +231,19 @@
 .chit {
   background: var(--label);
   box-shadow: 0 1px 3px rgb(37 40 45 / 0.4);
-  clip-path: polygon(-5% -10%, 105% -10%, 105% 96%, 93% 99%, 81% 95%, 66% 99%, 52% 96%, 37% 100%, 22% 96%, 9% 99%, -5% 95%);
+  clip-path: polygon(
+    -5% -10%,
+    105% -10%,
+    105% 96%,
+    93% 99%,
+    81% 95%,
+    66% 99%,
+    52% 96%,
+    37% 100%,
+    22% 96%,
+    9% 99%,
+    -5% 95%
+  );
   color: var(--ball);
   font-family: var(--hand);
   line-height: 1.6rem;
@@ -416,6 +428,7 @@
 }
 .book .line {
   display: flex;
+  align-items: baseline;
   gap: 0.75rem;
   justify-content: space-between;
 }
@@ -437,8 +450,8 @@
   width: 58%;
 }
 .sums {
-  background-image: linear-gradient(var(--margin), var(--margin)),
-    linear-gradient(var(--margin), var(--margin)),
+  background-image:
+    linear-gradient(var(--margin), var(--margin)), linear-gradient(var(--margin), var(--margin)),
     linear-gradient(transparent calc(2rem - 1px), var(--rule) 0);
   background-position:
     calc(62% - 2px) 0,

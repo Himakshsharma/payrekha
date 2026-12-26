@@ -27,8 +27,10 @@ WIDGETS = """
 [data-testid="stMainBlockContainer"] { max-width:80rem; padding:3.4rem 1.5rem 3rem; }
 .cover { padding-inline:0; }
 [data-testid="stMain"] { overflow-x:clip; }
-[data-testid="stMainBlockContainer"], [data-testid="stMainBlockContainer"] * { overflow-clip-margin:unset; }
-[data-testid="stElementContainer"]:has(.cover), [data-testid="stHtml"]:has(.cover) { overflow:visible !important; }
+[data-testid="stMainBlockContainer"],
+[data-testid="stMainBlockContainer"] * { overflow-clip-margin:unset; }
+[data-testid="stElementContainer"]:has(.cover),
+[data-testid="stHtml"]:has(.cover) { overflow:visible !important; }
 .stButton button, .stFormSubmitButton button { border-radius:3px; min-height:2.75rem;
   border:1.5px solid var(--print); padding-inline:1.25rem; }
 .stButton button p, .stFormSubmitButton button p { font-size:1.12rem; }

@@ -7,11 +7,11 @@ import { inr } from "../lib/format";
 import { useApprovals, useLedger } from "../lib/queries";
 
 const PAGES = [
-  ["/", "Live demo"],
-  ["/mandate", "Mandate"],
-  ["/approvals", "Approvals"],
-  ["/attacks", "Attack lab"],
-  ["/ledger", "Ledger"],
+  ["/", "Shopping"],
+  ["/mandate", "Permission"],
+  ["/approvals", "Asks you"],
+  ["/attacks", "Cheating test"],
+  ["/ledger", "Accounts"],
 ] as const;
 
 function ThemeButton() {
@@ -28,16 +28,16 @@ function ThemeButton() {
   }
   return (
     <button
-      className="grid size-11 place-items-center rounded-md hover:bg-ink/10"
+      className="grid size-11 place-items-center hover:bg-print/10"
       onClick={change}
-      aria-label={dark ? "Use the light theme" : "Use the dark theme"}
+      aria-label={dark ? "Write on paper (light)" : "Write on the blackboard (dark)"}
     >
       {dark ? <Sun size={20} aria-hidden /> : <Moon size={20} aria-hidden />}
     </button>
   );
 }
 
-/** The words in the header hang from the line, the way Devanagari letters hang from theirs. */
+/** The cover of the notebook: brown paper, a label and the index. */
 export function Shell() {
   const client = useQueryClient();
   const waiting = useApprovals().data?.length ?? 0;
@@ -53,57 +53,59 @@ export function Shell() {
     <>
       <a
         href="#main"
-        className="sr-only rounded bg-ink px-4 py-2 text-ground focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-20"
+        className="sr-only rounded bg-print px-4 py-2 text-paper focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-20"
       >
         Skip to content
       </a>
-      <header className="border-t-[5px] border-line px-4 lg:px-8">
-        <div className="mx-auto flex max-w-[90rem] flex-wrap items-start gap-x-3 md:gap-x-8">
-          <p className="-mt-[0.1em] text-2xl leading-none md:text-[1.875rem] font-extrabold tracking-tight [font-stretch:112%]">
-            PayRekha
-          </p>
-          <nav
-            aria-label="Main"
-            className="order-3 -mx-4 w-screen overflow-x-auto px-4 md:order-none md:mx-0 md:w-auto md:px-0"
-          >
-            <ul className="flex gap-1">
-              {PAGES.map(([path, label]) => (
-                <li key={path}>
-                  <NavLink
-                    to={path}
-                    className={({ isActive }) =>
-                      `flex min-h-11 items-center gap-2 rounded-b-md px-3 whitespace-nowrap ${isActive ? "bg-line font-bold text-white dark:text-[#10292b]" : "font-medium hover:bg-ink/10"}`
-                    }
-                  >
-                    {label}
-                    {path === "/approvals" && waiting > 0 && (
-                      <span className="rounded bg-haldi-fill px-1.5 text-[0.9375rem] font-bold text-[#10292b]">
-                        {waiting}
-                        <span className="sr-only"> waiting</span>
-                      </span>
-                    )}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <div className="ml-auto flex items-center gap-1">
-            <p className="text-right md:mr-2 leading-tight">
-              <span className="amount text-lg">{wallet === undefined ? "…" : inr(wallet)}</span>
-              <span className="block text-[0.9375rem] text-muted">Simulated money</span>
+      <header className="bg-kraft">
+        <div className="mx-auto max-w-[80rem] px-4 lg:px-6">
+          <div className="flex flex-wrap items-center justify-between text-(--kraft-ink)">
+            <nav aria-label="Main" className="-mx-4 max-w-[calc(100%+2rem)] overflow-x-auto px-4">
+              <ul className="flex gap-5">
+                {PAGES.map(([path, label]) => (
+                  <li key={path}>
+                    <NavLink
+                      to={path}
+                      className={({ isActive }) =>
+                        `flex min-h-12 items-center border-b-[3px] text-lg whitespace-nowrap ${isActive ? "border-current" : "border-transparent hover:border-current/40"}`
+                      }
+                    >
+                      {label}
+                      {path === "/approvals" && waiting > 0 && ` (${waiting})`}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            <div className="ml-auto flex">
+              <ThemeButton />
+              <button
+                className="grid size-11 place-items-center hover:bg-print/10"
+                onClick={() => signOut.mutate()}
+                aria-label="Sign out"
+              >
+                <LogOut size={20} aria-hidden />
+              </button>
+            </div>
+          </div>
+          <div className="nb cover px-0!">
+            <div className="label">
+              <div>
+                Name <span className="hand name">PayRekha</span>
+              </div>
+              <div>
+                Subject <span className="hand">Can an AI agent be trusted with money?</span>
+              </div>
+            </div>
+            <p className="purse">
+              In the wallet
+              <strong>{wallet === undefined ? "…" : inr(wallet)}</strong>
+              (pretend money)
             </p>
-            <ThemeButton />
-            <button
-              className="grid size-11 place-items-center rounded-md hover:bg-ink/10"
-              onClick={() => signOut.mutate()}
-              aria-label="Sign out"
-            >
-              <LogOut size={20} aria-hidden />
-            </button>
           </div>
         </div>
       </header>
-      <main id="main" className="mx-auto max-w-[94rem] px-4 py-8 lg:px-8">
+      <main id="main" className="mx-auto max-w-[80rem] px-4 py-8 lg:px-6">
         <Outlet />
       </main>
     </>

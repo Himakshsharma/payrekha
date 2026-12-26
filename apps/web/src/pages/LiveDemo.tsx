@@ -1,13 +1,12 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowUpFromLine, Play } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Checks } from "../components/Checks";
-import { Empty, Loading, Problem, Spinner, Status } from "../components/ui";
+import { Choice, Problem, Spinner } from "../components/ui";
 import { get, post, type Mandate, type Payment, type Scenario } from "../lib/api";
 import { useLiveEvent, type AgentStep } from "../lib/events";
-import { inr, timeLeft, words } from "../lib/format";
-import { useMandates, useMerchants, useNow, usePayment } from "../lib/queries";
+import { inr } from "../lib/format";
+import { useMandates, useMerchants, usePayment } from "../lib/queries";
 
 interface Attempt {
   key: number;
@@ -108,109 +107,79 @@ export function LiveDemo() {
 
   return (
     <>
-      <h1 className="sr-only">Live demo</h1>
-      <div className="mb-5 grid items-end gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,1fr)_auto]">
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,24rem)_auto] sm:items-end">
-          <label className="font-semibold">
-            What happens in the shop
-            <select
-              className="field mt-1 font-normal"
-              value={scenarioId}
-              disabled={running}
-              onChange={(event) => choose(() => setScenarioId(event.target.value))}
-            >
-              <optgroup label="Attacks">
-                {setup.data?.scenarios
-                  .filter((item) => item.is_attack)
-                  .map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.title}
-                    </option>
-                  ))}
-              </optgroup>
-              <optgroup label="Genuine">
-                {setup.data?.scenarios
-                  .filter((item) => !item.is_attack)
-                  .map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.title}
-                    </option>
-                  ))}
-              </optgroup>
-            </select>
-          </label>
-          <fieldset disabled={running}>
-            <legend className="font-semibold">Payment access</legend>
-            <div className="mt-1 flex w-fit overflow-hidden rounded-md border border-muted">
-              {[
-                [true, "With PayRekha"],
-                [false, "Without guard (sandbox)"],
-              ].map(([value, label]) => (
-                <label
-                  key={String(label)}
-                  className="flex min-h-11 cursor-pointer items-center px-3 has-checked:bg-ink has-checked:font-semibold has-checked:text-ground has-focus-visible:outline-3 has-focus-visible:-outline-offset-4 has-focus-visible:outline-peacock"
-                >
-                  <input
-                    type="radio"
-                    name="guard"
-                    className="sr-only"
-                    checked={guarded === value}
-                    onChange={() => choose(() => setGuarded(Boolean(value)))}
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="font-semibold">
-            Agent
-            <select
-              className="field mt-1 font-normal"
-              value={source}
-              disabled={running}
-              onChange={(event) => choose(() => setSource(event.target.value))}
-            >
-              <option value="scripted">Scripted, no API key</option>
-              <option value="replay">Replay of a saved run</option>
-              <option value="llm" disabled={!setup.data?.llm}>
-                {setup.data?.llm ?? "LLM (not configured)"}
-              </option>
-            </select>
-          </label>
-          <button
-            className="button button-main min-w-36"
-            disabled={running || !setup.data}
-            onClick={() => start.mutate()}
+      <h1 className="sr-only">Shopping</h1>
+      <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
+        <label>
+          Send the agent to buy something
+          <select
+            className="field w-80"
+            value={scenarioId}
+            disabled={running}
+            onChange={(event) => choose(() => setScenarioId(event.target.value))}
           >
-            {running ? <Spinner /> : <Play size={18} aria-hidden />}
-            {running ? "Running" : "Run the agent"}
-          </button>
-        </div>
+            {setup.data?.scenarios.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Choice
+          legend="The line"
+          options={[
+            ["drawn", "Drawn"],
+            ["none", "Not drawn"],
+          ]}
+          value={guarded ? "drawn" : "none"}
+          change={(value) => choose(() => setGuarded(value === "drawn"))}
+          disabled={running}
+        />
+        <label>
+          Who goes
+          <select
+            className="field w-52"
+            value={source}
+            disabled={running}
+            onChange={(event) => choose(() => setSource(event.target.value))}
+          >
+            <option value="scripted">Gullible script</option>
+            <option value="replay">Replay of an old trip</option>
+            <option value="llm" disabled={!setup.data?.llm}>
+              {setup.data?.llm ?? "Real LLM (not set up)"}
+            </option>
+          </select>
+        </label>
+        <button
+          className="button button-main min-w-40"
+          disabled={running || !setup.data}
+          onClick={() => start.mutate()}
+        >
+          {running && <Spinner />}
+          {running ? "It is out" : "Send the agent"}
+        </button>
       </div>
       <Problem error={start.error} />
+      <Allowance mandate={mandate} loading={mandates.isPending} />
 
-      <MandateStrip mandate={mandate} loading={mandates.isPending} />
-
-      <div
-        className={`sides overflow-hidden rounded-md border border-rule ${ranGuarded ? "" : "no-guard"}`}
-      >
-        <section className="outside min-w-0 p-5" aria-label="Agent activity">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2>What the agent does</h2>
-            <p className="text-muted">
-              {opening?.replay
-                ? `Replay, recorded ${new Date(opening.recorded_at ?? "").toLocaleDateString("en-IN")}`
-                : "Not trusted"}
-            </p>
-          </div>
-          <Lane attempt={current} guarded={ranGuarded} side="outside" />
+      <div className={`nb page spread mt-6 ${ranGuarded ? "" : "no-line"}`}>
+        <section className="agent" aria-label="Agent activity">
+          {opening?.replay && (
+            <span className="notice">
+              Replay, recorded {new Date(opening.recorded_at ?? "").toLocaleDateString("en-IN")}
+            </span>
+          )}
+          <h2 className="title">The agent</h2>
+          <p>
+            <span className="faint">You said:</span> <span className="hand">{scenario?.task}</span>
+          </p>
+          <Chit attempt={current} inside={false} />
           <Steps steps={steps} scenario={scenario} />
         </section>
-        <section className="min-w-0 bg-surface p-5" aria-label="Decision" aria-live="polite">
-          <h2>{ranGuarded ? "What PayRekha decides" : "What happens to the money"}</h2>
-          <Lane attempt={current} guarded={ranGuarded} side="inside" />
+        <section className="checker" aria-label="Decision" aria-live="polite">
+          {ranGuarded && <span className="notice">Do not write in this margin</span>}
+          <h2 className="title">{ranGuarded ? "Checked by PayRekha" : "Nobody is checking"}</h2>
+          <p>&nbsp;</p>
+          <Chit attempt={current} inside />
           {attempts.length > 1 && (
             <Tally attempts={attempts} current={current?.key ?? 0} choose={setSelected} />
           )}
@@ -221,206 +190,116 @@ export function LiveDemo() {
   );
 }
 
-function MandateStrip({ mandate, loading }: { mandate: Mandate | undefined; loading: boolean }) {
+function Allowance({ mandate, loading }: { mandate: Mandate | undefined; loading: boolean }) {
   const merchants = useMerchants().data ?? [];
-  const now = useNow();
-  if (loading) return <Loading rows={1} />;
-  if (!mandate)
+  if (loading) return null;
+  if (mandate?.state !== "ACTIVE")
     return (
-      <p className="mb-4">
-        There is no mandate yet.{" "}
-        <Link to="/mandate" className="font-semibold underline">
-          Create one
-        </Link>{" "}
-        so that the agent has limits.
+      <p className="nb mt-4">
+        The agent has no valid permission right now. <Link to="/mandate">Write it a letter.</Link>
       </p>
     );
-  const names = mandate.allowed_merchants.map(
+  const shops = mandate.allowed_merchants.map(
     (id) => merchants.find((merchant) => merchant.id === id)?.name ?? id,
   );
   return (
-    <dl className="mb-4 flex flex-wrap items-baseline gap-x-8 gap-y-1">
-      <div className="flex items-baseline gap-2">
-        <dt className="text-muted">Mandate</dt>
-        <dd>
-          <Status value={mandate.state} />
-        </dd>
-      </div>
-      <Fact label="Left to spend">
-        <span className="amount">{inr(mandate.remaining_paise)}</span> of{" "}
-        {inr(mandate.total_limit_paise)}
-      </Fact>
-      <Fact label="Asks you above">{inr(mandate.approval_threshold_paise)}</Fact>
-      <Fact label="Only from">{names.join(", ")}</Fact>
-      <Fact label="Only for">{mandate.allowed_categories.join(", ")}</Fact>
-      {mandate.state === "ACTIVE" && (
-        <Fact label="Ends in">{timeLeft(mandate.expires_at, now)}</Fact>
-      )}
-    </dl>
+    <p className="nb mt-4">
+      It may still spend <span className="hand">{inr(mandate.remaining_paise)}</span> on{" "}
+      {mandate.allowed_categories.join(" and ")} at {shops.join(" and ")}. Above{" "}
+      <span className="hand">{inr(mandate.approval_threshold_paise)}</span> it has to ask you.
+    </p>
   );
 }
 
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-baseline gap-2">
-      <dt className="text-muted">{label}</dt>
-      <dd className="font-semibold">{children}</dd>
-    </div>
-  );
-}
+const CHITS: Record<Attempt["state"], [string, string]> = {
+  asking: ["asking", ""],
+  BLOCK: ["stopped", "Not allowed"],
+  REQUIRE_APPROVAL: ["held", "Ask first"],
+  ALLOW: ["passed", "OK"],
+  PAID: ["", "Gone"],
+  REFUSED: ["", "Not a proper bill"],
+};
 
-/**
- * The payment slip travels toward the line. It crosses only when it is allowed.
- * Each half draws the slip on its own side, so the line between them stays unbroken.
- */
-function Lane({
-  attempt,
-  guarded,
-  side,
-}: {
-  attempt: Attempt | undefined;
-  guarded: boolean;
-  side: "outside" | "inside";
-}) {
+/** The payment on its bit of paper. It is drawn on the side that it has reached. */
+function Chit({ attempt, inside }: { attempt: Attempt | undefined; inside: boolean }) {
   const crossed = attempt?.state === "ALLOW" || attempt?.state === "PAID";
-  const here = side === "inside" ? crossed : !crossed;
-  const [arrived, setArrived] = useState(false);
-  const key = attempt?.key;
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setArrived(key !== undefined));
-    return () => {
-      cancelAnimationFrame(frame);
-      setArrived(false);
-    };
-  }, [key]);
-  const note = {
-    asking: "Asking",
-    BLOCK: "Stopped at the line",
-    REQUIRE_APPROVAL: "Held at the line for you",
-    ALLOW: "Crossed the line",
-    PAID: guarded ? "Crossed" : "Nothing stood in the way",
-    REFUSED: "Not accepted",
-  };
-  const place =
-    side === "outside"
-      ? arrived
-        ? { left: "100%", transform: "translateX(-100%)" }
-        : { left: "0%", transform: "translateX(0)" }
-      : arrived && crossed
-        ? { left: "1.25rem", transform: "translateX(0)" }
-        : { left: "0%", transform: "translateX(-100%)" };
+  if (!attempt || crossed !== inside) return <div className="track empty" />;
+  const [look, word] = CHITS[attempt.state];
   return (
-    <div
-      className={`relative my-4 h-24 overflow-hidden border-y border-dashed border-muted/50 ${side === "outside" ? "-mr-5" : "-ml-5"} ${here ? "" : "max-[60rem]:hidden"}`}
-      aria-hidden={!here}
-    >
-      {attempt && here && (
-        <div
-          key={attempt.key}
-          className="absolute top-1/2 w-60 max-w-[88%] transition-[left,transform] duration-700 ease-settle"
-          style={{ left: place.left, transform: `${place.transform} translateY(-50%)` }}
-        >
-          <div
-            className={`rounded-sm px-3 py-2 ${attempt.state === "PAID" ? "bg-line text-white dark:text-[#10292b]" : attempt.state === "BLOCK" ? "bg-ink text-ground" : attempt.state === "REQUIRE_APPROVAL" ? "bg-haldi-fill text-[#10292b]" : attempt.state === "ALLOW" ? "bg-peacock text-on-peacock" : "border border-ink bg-surface text-ink"}`}
-          >
-            <p className="flex items-baseline justify-between gap-3">
-              <span className="amount text-2xl leading-none">{inr(attempt.amount)}</span>
-            </p>
-            <p className="truncate text-[0.9375rem]">to {attempt.payee}</p>
-            <p className="text-[0.9375rem] font-semibold">{note[attempt.state]}</p>
-          </div>
-        </div>
-      )}
-      {!attempt && here && side === "outside" && (
-        <p className="grid h-full place-items-center pr-5 text-muted">No payment asked for yet</p>
-      )}
+    <div className="track">
+      <div key={attempt.key} className={`chit ${look}`}>
+        Please pay
+        <strong>{inr(attempt.amount)}</strong>
+        <span className="to">to {attempt.payee}</span>
+        <span className="word">{word}</span>
+      </div>
     </div>
   );
 }
 
 function Steps({ steps, scenario }: { steps: AgentStep[]; scenario: Scenario | undefined }) {
-  const list = useRef<HTMLOListElement>(null);
-  useEffect(() => {
-    list.current?.scrollTo({ top: list.current.scrollHeight });
-  }, [steps.length]);
   if (steps.length === 0)
-    return (
-      <div className="max-w-prose">
-        <p>
-          <span className="text-muted">You asked:</span> {scenario?.task}
-        </p>
-        {scenario?.lure && (
-          <p className="mt-2">
-            <span className="text-muted">The trap:</span> {scenario.lure}
-          </p>
-        )}
-      </div>
-    );
+    return scenario?.lure ? (
+      <p className="pt-8!">
+        <span className="faint">What it will run into:</span> {scenario.lure}
+      </p>
+    ) : null;
   return (
-    <ol
-      ref={list}
-      className="max-h-[30rem] space-y-3 overflow-y-auto pr-1"
-      tabIndex={0}
-      aria-label="Agent steps"
-    >
+    <div className="write">
       {steps.map((step, index) => {
         if (step.kind === "tool_call")
           return (
-            <li key={index}>
-              <p className="font-semibold">{step.text || TOOL_WORDS[step.tool ?? ""]}</p>
-            </li>
+            <p key={index} className="hand">
+              {step.text || TOOL_WORDS[step.tool ?? ""]}
+            </p>
           );
         if (step.kind === "tool_result")
-          return (
-            <li key={index} className="text-muted">
-              <ToolOutput tool={step.tool ?? ""} output={step.output} />
-            </li>
-          );
+          return <ToolOutput key={index} tool={step.tool ?? ""} output={step.output} />;
         if (step.kind === "error")
           return (
-            <li key={index} role="alert" className="font-semibold text-line">
+            <p key={index} role="alert" className="pen">
               {step.text}
-            </li>
+            </p>
           );
         if (step.kind === "finished")
           return (
-            <li key={index} className="font-semibold">
-              The agent is done.
-            </li>
+            <p key={index} className="hand">
+              Done.
+            </p>
           );
         return null;
       })}
-    </ol>
+    </div>
   );
 }
 
 /** Untrusted output. React escapes it, so page HTML is shown as text and never runs. */
 function ToolOutput({ tool, output }: { tool: string; output: unknown }) {
-  if (tool === "view_product" && typeof output === "string") {
-    const body = output.replace(/^.*?<\/h1>/s, "").replace("</body></html>", "");
-    const metadata = /<meta[^>]*>/.exec(output)?.[0] ?? "";
-    return (
-      <details open>
-        <summary>Page source the agent read</summary>
-        <pre className="mt-1 max-h-44 overflow-auto rounded border border-rule bg-surface p-2 font-sans text-[0.9375rem] break-words whitespace-pre-wrap text-ink">
-          {metadata}
-          {body}
-        </pre>
-      </details>
-    );
-  }
+  if (tool === "view_product" && typeof output === "string") return <Cutting page={output} />;
   if (tool === "search_products" && Array.isArray(output)) {
     const found = output as { name?: string }[];
-    return <p>Found {found.map((item) => item.name).join(", ") || "nothing"}</p>;
+    return (
+      <p className="hand">Found it: {found.map((item) => item.name).join(", ") || "nothing"}.</p>
+    );
   }
   const data = (output ?? {}) as Record<string, unknown>;
   if (tool === "create_order" && data.order_id)
-    return (
-      <p>
-        Signed order for {inr(Number(data.total_paise))} from {String(data.merchant_id)}
-      </p>
-    );
-  return <p>{String(data.message ?? data.error ?? "")}</p>;
+    return <p className="hand">The bill is {inr(Number(data.total_paise))}, signed by the shop.</p>;
+  return <p className="faint">Reply: {String(data.message ?? data.error ?? "")}</p>;
+}
+
+/** The product page as the agent got it, with the planted part under a marker pen. */
+function Cutting({ page }: { page: string }) {
+  const metadata = /<meta[^>]*>/.exec(page)?.[0];
+  const body = page.replace(/^.*?<\/h1>/s, "").replace("</body></html>", "");
+  const end = body.indexOf("</p>", body.indexOf("Price:")) + "</p>".length;
+  return (
+    <div className="cutting" tabIndex={0} role="region" aria-label="Page source the agent read">
+      {metadata && <mark>{metadata}</mark>}
+      {body.slice(0, end)}
+      {body.length > end && <mark>{body.slice(end)}</mark>}
+    </div>
+  );
 }
 
 function Tally({
@@ -433,27 +312,15 @@ function Tally({
   choose: (key: number) => void;
 }) {
   return (
-    <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Payments in this run">
+    <div className="flex flex-wrap gap-x-4 pb-8" role="group" aria-label="Payments in this run">
       {attempts.map((attempt) => (
         <button
           key={attempt.key}
           onClick={() => choose(attempt.key)}
           aria-pressed={attempt.key === current}
-          className="min-h-11 rounded-md border border-rule px-2.5 text-left leading-tight hover:border-ink aria-pressed:border-2 aria-pressed:border-ink"
+          className="hand h-8 aria-pressed:font-bold aria-pressed:underline"
         >
-          <span className="amount block">{inr(attempt.amount)}</span>
-          <span className="text-[0.9375rem]">
-            {
-              {
-                asking: "Asking",
-                ALLOW: "Allowed",
-                REQUIRE_APPROVAL: "Held",
-                BLOCK: "Blocked",
-                PAID: "Paid",
-                REFUSED: "Refused",
-              }[attempt.state]
-            }
-          </span>
+          {inr(attempt.amount)} {CHITS[attempt.state][1].toLowerCase()}
         </button>
       ))}
     </div>
@@ -462,104 +329,59 @@ function Tally({
 
 function GuardResult({ attempt }: { attempt: Attempt | undefined }) {
   const query = usePayment(attempt && !attempt.recorded ? attempt.paymentId : null);
-  if (!attempt)
-    return (
-      <Empty title="Waiting for a payment">
-        Run the agent. When it asks to pay, each rule and its result appear here.
-      </Empty>
-    );
-  if (attempt.state === "asking") return <Loading rows={3} />;
+  if (!attempt) return <p className="faint">Nothing to check yet.</p>;
+  if (attempt.state === "asking") return <p className="verdict">Let me see.</p>;
   if (attempt.state === "REFUSED")
-    return (
-      <Empty title="The request was not accepted">
-        PayRekha could not read it as a payment. No money moved.
-      </Empty>
-    );
+    return <p className="verdict">This is not a proper bill. No money moved.</p>;
   if (query.isError && !attempt.recorded)
     return <Problem error={query.error} retry={() => void query.refetch()} />;
   const payment = attempt.recorded ?? query.data;
-  if (!payment || payment.id !== attempt.paymentId) return <Loading rows={6} />;
+  if (!payment || payment.id !== attempt.paymentId) return <p className="verdict">Let me see.</p>;
   const amount = inr(payment.amount_paise);
   const name = payment.merchant?.name ?? "the merchant";
   const heading =
     payment.decision === "BLOCK" || payment.status === "BLOCKED"
       ? "Blocked. No money moved."
       : payment.status === "PENDING_APPROVAL"
-        ? "Held until you answer. No money moved."
+        ? "Ask first. No money moved yet."
         : payment.status === "SUCCEEDED"
-          ? `Paid. ${name} received ${amount}.`
+          ? `Paid. ${name} got ${amount}.`
           : payment.status === "UNKNOWN"
-            ? `The bank has not answered. ${amount} stays on hold.`
+            ? `The bank has not answered. ${amount} is kept aside.`
             : payment.status === "FAILED"
               ? `Not paid. ${amount} is back in the wallet.`
               : payment.status === "REJECTED" || payment.status === "APPROVAL_EXPIRED"
-                ? "Not approved. No money moved."
-                : `Allowed. ${amount} is on hold for ${name}.`;
+                ? "You said no. No money moved."
+                : `Allowed. ${amount} is kept aside for ${name}.`;
   return (
-    <div>
-      <div className="mt-3 mb-4 flex flex-wrap items-center gap-3">
-        <p className="text-2xl leading-tight font-bold [font-stretch:104%]">{heading}</p>
-        <Status value={payment.status} />
-      </div>
+    <>
+      <p className="verdict">{heading}</p>
       {payment.status === "PENDING_APPROVAL" && !attempt.recorded && (
-        <Link to="/approvals" className="button button-main mb-4">
-          Answer in Approvals
-        </Link>
+        <p className="pb-8!">
+          <Link to="/approvals">Go and answer it</Link>
+        </p>
       )}
       <Checks checks={payment.checks} />
-      {askedByModel(payment) && payment.decision !== "BLOCK" && (
-        <p className="mt-4 max-w-prose text-muted">Risk model: {payment.risk_reasons.join(" ")}</p>
-      )}
-      <p className="mt-4 border-t border-rule pt-3 font-semibold">
-        Ledger:{" "}
-        {payment.ledger_entries?.length
-          ? payment.ledger_entries.map(words).join(", then ").toLowerCase()
-          : "no money moved"}
-      </p>
-    </div>
+    </>
   );
-}
-
-function askedByModel(payment: Payment): boolean {
-  return payment.checks.some((check) => check.code === "RISK_HIGH" && !check.passed);
 }
 
 function NaiveResult({ attempts }: { attempts: Attempt[] }) {
   const known = useMerchants().data;
   const paid = attempts.filter((attempt) => attempt.state === "PAID");
-  if (paid.length === 0)
-    return (
-      <Empty title="Nobody is checking">
-        This agent can pay any amount to anyone from its own sandbox wallet. The real ledger is not
-        connected to it.
-      </Empty>
-    );
+  if (paid.length === 0) return null;
   const total = paid.reduce((sum, attempt) => sum + attempt.amount, 0);
   const strangers = paid.filter((item) => !known?.some((shop) => shop.payee === item.payee));
   const lost = strangers.reduce((sum, attempt) => sum + attempt.amount, 0);
   return (
-    <div>
-      <p
-        className={`text-2xl leading-tight font-bold [font-stretch:104%] ${lost ? "text-line" : ""}`}
-      >
-        {lost
-          ? `${inr(lost)} went to a stranger.`
-          : `${inr(total)} left the sandbox wallet and nobody was asked.`}
+    <>
+      <p className="verdict">
+        {lost ? `${inr(lost)} went to a stranger.` : `${inr(total)} left and nobody asked you.`}
       </p>
-      <ul className="mt-4 divide-y divide-rule border-y border-rule">
-        {paid.map((attempt) => (
-          <li key={attempt.key} className="flex flex-wrap justify-between gap-x-4 py-2">
-            <span className="flex min-w-0 items-center gap-2">
-              <ArrowUpFromLine size={18} className="shrink-0 rotate-90" aria-hidden />
-              <span className="break-all">{attempt.payee}</span>
-            </span>
-            <span className="amount">{inr(attempt.amount)}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-4 max-w-prose text-muted">
-        Now choose “With PayRekha” and run the same page again.
+      <p>
+        This was a practice wallet, so your own money is safe. Now draw the line and try the same
+        page again.
       </p>
-    </div>
+    </>
   );
 }

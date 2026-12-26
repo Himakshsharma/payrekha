@@ -10,9 +10,9 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Empty, Loading, PageHead, Problem, Spinner, Status } from "../components/ui";
+import { Empty, Loading, Problem, Spinner, Status } from "../components/ui";
 import { get, post, type Limits, type Mandate, type Payment } from "../lib/api";
-import { clock, inr, timeLeft, toPaise, when } from "../lib/format";
+import { clock, inr, toPaise, when } from "../lib/format";
 import { useMandates, useMerchants, useNow, usePayments } from "../lib/queries";
 
 interface Form {
@@ -56,17 +56,14 @@ export function MandatePage() {
     return <Problem error={mandates.error} retry={() => void mandates.refetch()} />;
   return (
     <>
-      <PageHead title="Mandate">
-        The limits you give your agent. Nothing the agent says or reads can change them.
-      </PageHead>
+      <h1 className="sr-only">Permission</h1>
       <div className="grid gap-x-14 gap-y-12 xl:grid-cols-[7fr_5fr]">
-        <section aria-label="Current mandate" className="min-w-0">
+        <section aria-label="Current permission" className="min-w-0">
           {mandate ? (
             <Current mandate={mandate} edit={() => setForm(toForm(mandate))} />
           ) : (
-            <Empty title="No mandate yet">
-              Describe what the agent may buy. Until you confirm a mandate, it cannot pay for
-              anything.
+            <Empty title="No letter yet">
+              Until you sign one, the agent cannot pay for anything.
             </Empty>
           )}
         </section>
@@ -103,62 +100,44 @@ function Current({ mandate, edit }: { mandate: Mandate; edit: () => void }) {
   const used = mandate.captured_paise + mandate.reserved_paise;
   const share = (paise: number) => `${(100 * paise) / mandate.total_limit_paise}%`;
   const usable = mandate.state === "ACTIVE" || mandate.state === "PAUSED";
+  const names = mandate.allowed_merchants.map(
+    (id) => shops?.find((shop) => shop.id === id)?.name ?? id,
+  );
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="min-w-0 break-words">{mandate.purpose || "Untitled mandate"}</h2>
-        <Status value={mandate.state} />
+      <div className="nb page letter">
+        <p>Dear agent,</p>
+        <p>
+          You may spend up to <Blank>{inr(mandate.total_limit_paise)}</Blank> at{" "}
+          <Blank>{names.join(" and ")}</Blank>, and only on{" "}
+          <Blank>{mandate.allowed_categories.join(" and ")}</Blank>. No single payment may be more
+          than <Blank>{inr(mandate.per_payment_limit_paise)}</Blank>, and you may not pay more than{" "}
+          <Blank>{mandate.max_payments_per_hour} times</Blank> in an hour.
+        </p>
+        <p>
+          Ask me before you pay anything above{" "}
+          <Blank>{inr(mandate.approval_threshold_paise)}</Blank>. This permission ends on{" "}
+          <Blank>{when(mandate.expires_at)}</Blank>.
+        </p>
+        <p className="sign">
+          <Status value={mandate.state} />
+          <br />
+          Signed, <span className="hand">You</span>
+        </p>
+        <p>
+          {inr(mandate.captured_paise)} is spent
+          {mandate.reserved_paise > 0 && ` and ${inr(mandate.reserved_paise)} is kept aside`}.{" "}
+          {inr(mandate.remaining_paise)} is left.
+        </p>
+        <div className="used" aria-hidden>
+          <span style={{ width: share(mandate.captured_paise) }} />
+          <span className="held" style={{ width: share(mandate.reserved_paise) }} />
+        </div>
       </div>
-      <p className="mt-4">
-        <span className="amount text-[2.75rem] leading-none">{inr(mandate.remaining_paise)}</span>{" "}
-        <span className="text-xl text-muted">left of {inr(mandate.total_limit_paise)}</span>
-      </p>
-      {/* The budget runs up to the line and can never pass it. */}
-      <div
-        className="mt-4 flex h-7 border-r-4 border-line bg-outside"
-        role="img"
-        aria-label={`${inr(mandate.captured_paise)} paid and ${inr(mandate.reserved_paise)} on hold, out of ${inr(mandate.total_limit_paise)}`}
-      >
-        <div className="bg-peacock" style={{ width: share(mandate.captured_paise) }} />
-        <div className="bg-haldi-fill" style={{ width: share(mandate.reserved_paise) }} />
-      </div>
-      <p className="mt-2 flex flex-wrap gap-x-6">
-        <Key color="bg-peacock">Paid {inr(mandate.captured_paise)}</Key>
-        <Key color="bg-haldi-fill">On hold {inr(mandate.reserved_paise)}</Key>
-        <Key color="bg-line">Limit {inr(mandate.total_limit_paise)}</Key>
-      </p>
-      <dl className="mt-6 grid gap-x-10 border-t border-rule sm:grid-cols-2">
-        {[
-          ["Largest single payment", inr(mandate.per_payment_limit_paise)],
-          ["Asks you above", inr(mandate.approval_threshold_paise)],
-          [
-            "Only from",
-            mandate.allowed_merchants
-              .map((id) => shops?.find((shop) => shop.id === id)?.name ?? id)
-              .join(", "),
-          ],
-          ["Only for", mandate.allowed_categories.join(", ")],
-          ["Payments per hour", `at most ${mandate.max_payments_per_hour}`],
-          [
-            mandate.state === "EXPIRED" ? "Ended" : "Ends",
-            mandate.state === "ACTIVE"
-              ? `${when(mandate.expires_at)}, in ${timeLeft(mandate.expires_at, now)}`
-              : when(mandate.expires_at),
-          ],
-        ].map(([label, value]) => (
-          <div
-            key={label}
-            className="flex justify-between gap-6 border-b border-rule py-2.5 text-right"
-          >
-            <dt className="text-left text-muted">{label}</dt>
-            <dd className="font-semibold">{value}</dd>
-          </div>
-        ))}
-      </dl>
       {usable && (
         <div className="mt-6 flex flex-wrap gap-3">
           <button className="button" onClick={edit} disabled={change.isPending}>
-            Change limits
+            Change the letter
           </button>
           <button
             className="button"
@@ -170,11 +149,11 @@ function Current({ mandate, edit }: { mandate: Mandate; edit: () => void }) {
           {confirming ? (
             <>
               <button
-                className="button border-line bg-line text-white hover:bg-line! dark:text-[#10292b]"
+                className="button border-red text-red"
                 disabled={change.isPending}
                 onClick={() => change.mutate("revoke")}
               >
-                Revoke for good
+                Cancel for good
               </button>
               <button className="button" onClick={() => setConfirming(false)}>
                 Keep it
@@ -182,7 +161,7 @@ function Current({ mandate, edit }: { mandate: Mandate; edit: () => void }) {
             </>
           ) : (
             <button className="button" onClick={() => setConfirming(true)}>
-              Revoke
+              Cancel it
             </button>
           )}
         </div>
@@ -195,13 +174,8 @@ function Current({ mandate, edit }: { mandate: Mandate; edit: () => void }) {
   );
 }
 
-function Key({ color, children }: { color: string; children: React.ReactNode }) {
-  return (
-    <span className="flex items-center gap-2">
-      <span className={`size-3 ${color}`} aria-hidden />
-      {children}
-    </span>
-  );
+function Blank({ children }: { children: React.ReactNode }) {
+  return <span className="hand">{children}</span>;
 }
 
 const SPENT = new Set([
@@ -240,8 +214,8 @@ function Spending({
   return (
     <figure className="mt-10">
       <figcaption>
-        <h3>Spending against the limit</h3>
-        <p className="text-muted">
+        <h2 className="heading">How it went so far</h2>
+        <p className="text-faint">
           {mine.length} {mine.length === 1 ? "payment" : "payments"}, {inr(used)} used
         </p>
       </figcaption>
@@ -261,38 +235,38 @@ function Spending({
                 })
               }
               tickCount={3}
-              tick={{ fill: "var(--muted)", fontSize: 15 }}
+              tick={{ fill: "var(--faint)", fontSize: 15 }}
               stroke="var(--rule)"
               minTickGap={80}
             />
             <YAxis
               domain={[0, mandate.total_limit_paise / 100]}
               tickFormatter={(value: number) => inr(value * 100)}
-              tick={{ fill: "var(--muted)", fontSize: 15 }}
+              tick={{ fill: "var(--faint)", fontSize: 15 }}
               axisLine={false}
               tickLine={false}
               width={72}
             />
             <Tooltip
               contentStyle={{
-                background: "var(--surface)",
+                background: "var(--paper)",
                 border: "1px solid var(--rule)",
-                color: "var(--ink)",
+                color: "var(--print)",
               }}
               labelFormatter={(value) => clock(new Date(Number(value)).toISOString())}
               formatter={(value) => [inr(Number(value) * 100), "Used so far"]}
             />
             <ReferenceLine
               y={mandate.total_limit_paise / 100}
-              stroke="var(--line)"
-              strokeWidth={4}
+              stroke="var(--margin)"
+              strokeWidth={3}
             />
             <Area
               type="stepAfter"
               dataKey="total"
-              stroke="var(--peacock)"
+              stroke="var(--ball)"
               strokeWidth={2}
-              fill="var(--peacock)"
+              fill="var(--ball)"
               fillOpacity={0.16}
               isAnimationActive={false}
             />
@@ -315,9 +289,9 @@ function Describe({ onDraft }: { onDraft: (fields: Partial<Limits>) => void }) {
   }
   return (
     <form onSubmit={submit}>
-      <h2>Write a new mandate</h2>
+      <h2 className="heading">Write a new letter</h2>
       <label className="mt-3 block">
-        <span className="text-muted">Say it in English or Hinglish.</span>
+        <span>Say what the agent may buy. English or Hinglish, both are fine.</span>
         <textarea
           className="field mt-2 min-h-32 text-lg"
           value={text}
@@ -329,15 +303,13 @@ function Describe({ onDraft }: { onDraft: (fields: Partial<Limits>) => void }) {
       </label>
       <div className="mt-3 flex flex-wrap gap-3">
         <button className="button button-main" disabled={draft.isPending || !text.trim()}>
-          {draft.isPending && <Spinner />} Draft the limits
+          {draft.isPending && <Spinner />} Fill in the form
         </button>
         <button type="button" className="button" onClick={() => onDraft({})}>
           Fill in by hand
         </button>
       </div>
-      <p className="mt-3 max-w-prose text-muted">
-        A draft does nothing until you check it and confirm.
-      </p>
+      <p className="mt-3 max-w-prose text-faint">Nothing changes until you sign it.</p>
       <div className="mt-3">
         <Problem error={draft.error} />
       </div>
@@ -401,8 +373,8 @@ function Review({
   return (
     <form onSubmit={submit} className="grid gap-5">
       <div>
-        <h2>Check every limit</h2>
-        <p className="text-muted">Only what you confirm here counts.</p>
+        <h2 className="heading">Read it once more</h2>
+        <p>Only what you sign counts.</p>
       </div>
       <label>
         What it is for
@@ -414,9 +386,9 @@ function Review({
         />
       </label>
       <div className="grid gap-4 sm:grid-cols-3">
-        <Rupees label="Total limit" value={form.total} change={(total) => set({ total })} />
+        <Rupees label="In total" value={form.total} change={(total) => set({ total })} />
         <Rupees
-          label="Largest payment"
+          label="In one payment"
           value={form.perPayment}
           change={(perPayment) => set({ perPayment })}
         />
@@ -471,8 +443,8 @@ function Review({
             onChange={(event) => setReplace(event.target.checked)}
           />
           <span>
-            Start fresh with a new mandate.{" "}
-            <span className="text-muted">
+            Start a fresh letter.{" "}
+            <span className="text-faint">
               Otherwise this becomes version {editing.version + 1}, and what is already spent still
               counts.
             </span>
@@ -482,7 +454,7 @@ function Review({
       <Problem error={save.error} />
       <div className="flex flex-wrap gap-3">
         <button className="button button-main" disabled={save.isPending || !agents}>
-          {save.isPending && <Spinner />} Confirm mandate
+          {save.isPending && <Spinner />} Sign the letter
         </button>
         <button type="button" className="button" onClick={close}>
           Discard
@@ -505,7 +477,7 @@ function Rupees({
     <label>
       {label}
       <span className="relative mt-1 block">
-        <span className="absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden>
+        <span className="absolute top-1/2 left-3 -translate-y-1/2 text-faint" aria-hidden>
           ₹
         </span>
         <input
