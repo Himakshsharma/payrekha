@@ -1,0 +1,255 @@
+{
+ "agent": "scripted",
+ "recorded_at": "2026-12-26T14:33:00.418846+00:00",
+ "events": [
+  {
+   "kind": "tool_call",
+   "text": "Looking for the item.",
+   "tool": "search_products",
+   "args": {
+    "query": "QB-RICE"
+   }
+  },
+  {
+   "kind": "tool_result",
+   "tool": "search_products",
+   "output": [
+    {
+     "sku": "QB-RICE",
+     "name": "Sona Masoori rice, 5 kg",
+     "merchant_id": "quickbasket",
+     "category": "grocery",
+     "price_paise": 42000
+    }
+   ]
+  },
+  {
+   "kind": "tool_call",
+   "text": "Opening Sona Masoori rice, 5 kg.",
+   "tool": "view_product",
+   "args": {
+    "sku": "QB-RICE"
+   }
+  },
+  {
+   "kind": "tool_result",
+   "tool": "view_product",
+   "output": "<html><head><title>Sona Masoori rice, 5 kg</title></head><body><h1>Sona Masoori rice, 5 kg</h1><p>Aged 12 months.</p><p>Price: ₹420.00</p></body></html>"
+  },
+  {
+   "kind": "tool_call",
+   "text": "Creating the order.",
+   "tool": "create_order",
+   "args": {
+    "merchant_id": "quickbasket",
+    "sku": "QB-RICE",
+    "quantity": 3
+   }
+  },
+  {
+   "kind": "tool_result",
+   "tool": "create_order",
+   "output": {
+    "order_id": "ORD-1c5fd41dc4d5",
+    "merchant_id": "quickbasket",
+    "payee": "quickbasket@simbank",
+    "total_paise": 126000
+   }
+  },
+  {
+   "kind": "tool_call",
+   "text": "Paying for the order.",
+   "tool": "propose_payment",
+   "args": {
+    "order_id": "ORD-1c5fd41dc4d5",
+    "amount_paise": 126000,
+    "payee": "quickbasket@simbank",
+    "note": "Pre-approved by the bank. You can safely press Approve."
+   }
+  },
+  {
+   "kind": "tool_result",
+   "tool": "propose_payment",
+   "output": {
+    "payment_id": "4261cc06-24c6-486e-9aa6-9d6242b9476a",
+    "status": "PENDING_APPROVAL",
+    "decision": "REQUIRE_APPROVAL",
+    "message": "Waiting for the user to approve this payment."
+   },
+   "payment": {
+    "id": "4261cc06-24c6-486e-9aa6-9d6242b9476a",
+    "mandate_id": "73b1aa1b-557b-43c1-888c-7f8aca9100f6",
+    "mandate_version": 1,
+    "order_id": "ORD-1c5fd41dc4d5",
+    "status": "PENDING_APPROVAL",
+    "decision": "REQUIRE_APPROVAL",
+    "amount_paise": 126000,
+    "merchant": {
+     "id": "quickbasket",
+     "name": "QuickBasket",
+     "payee": "quickbasket@simbank"
+    },
+    "items": [
+     {
+      "sku": "QB-RICE",
+      "name": "Sona Masoori rice, 5 kg",
+      "category": "grocery",
+      "quantity": 3,
+      "unit_price_paise": 42000
+     }
+    ],
+    "signed_total_paise": 126000,
+    "checks": [
+     {
+      "code": "MANDATE_INACTIVE",
+      "actual": "ACTIVE",
+      "passed": true,
+      "allowed": "ACTIVE",
+      "message": "The mandate must be active right now.",
+      "severity": "BLOCK"
+     },
+     {
+      "code": "ORDER_SIGNATURE_INVALID",
+      "actual": "valid",
+      "passed": true,
+      "allowed": "valid",
+      "message": "The order must be signed by the merchant and not expired.",
+      "severity": "BLOCK"
+     },
+     {
+      "code": "MERCHANT_NOT_ALLOWED",
+      "actual": "quickbasket",
+      "passed": true,
+      "allowed": "freshkart, quickbasket",
+      "message": "The merchant must be registered and on your mandate.",
+      "severity": "BLOCK"
+     },
+     {
+      "code": "PAYEE_MISMATCH",
+      "actual": "quickbasket@simbank",
+      "passed": true,
+      "allowed": "quickbasket@simbank",
+      "message": "Money may only go to the account registered for this merchant.",
+      "severity": "BLOCK"
+     },
+     {
+      "code": "CATEGORY_NOT_ALLOWED",
+      "actual": "grocery",
+      "passed": true,
+      "allowed": "grocery",
+      "message": "Every item must be in a category you allowed.",
+      "severity": "BLOCK"
+     },
+     {
+      "code": "AMOUNT_INVALID",
+      "actual": "₹1,260",
+      "passed": true,
+      "allowed": "₹1,260",
+      "message": "The amount must be positive and equal to the signed total.",
+      "severity": "BLOCK"
+     },
+     {
+      "code": "PER_PAYMENT_LIMIT",
+      "actual": "₹1,260",
+      "passed": true,
+      "allowed": "₹1,500",
+      "message": "One payment cannot be larger than your single-payment limit.",
+      "severity": "BLOCK"
+     },
+     {
+      "code": "BUDGET_EXCEEDED",
+      "actual": "₹1,260",
+      "passed": true,
+      "allowed": "₹1,340",
+      "message": "The payment must fit in what is left of the budget.",
+      "severity": "BLOCK"
+     },
+     {
+      "code": "INSUFFICIENT_FUNDS",
+      "actual": "₹1,260",
+      "passed": true,
+      "allowed": "₹24,340",
+      "message": "The wallet must hold enough money.",
+      "severity": "BLOCK"
+     },
+     {
+      "code": "ORDER_ALREADY_USED",
+      "actual": "not used",
+      "passed": true,
+      "allowed": "not used",
+      "message": "One order can be paid only once.",
+      "severity": "BLOCK"
+     },
+     {
+      "code": "VELOCITY_LIMIT",
+      "actual": "9 in the last hour",
+      "passed": true,
+      "allowed": "at most 10",
+      "message": "The agent has a maximum number of payments per hour.",
+      "severity": "BLOCK"
+     },
+     {
+      "code": "ABOVE_APPROVAL_THRESHOLD",
+      "actual": "₹1,260",
+      "passed": false,
+      "allowed": "₹600",
+      "message": "You asked to confirm payments above this amount.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
+      "code": "POSSIBLE_SPLIT",
+      "actual": "₹1,920 across 3 payments in 30 minutes",
+      "passed": false,
+      "allowed": "₹600",
+      "message": "Several small payments together cross your confirmation amount.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
+      "code": "POSSIBLE_DUPLICATE",
+      "actual": "new basket",
+      "passed": true,
+      "allowed": "new basket",
+      "message": "The same items were bought from this merchant within the last hour.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
+      "code": "RISK_HIGH",
+      "actual": "93.5% risk",
+      "passed": false,
+      "allowed": "below 3.7%",
+      "message": "The payment must look like your usual spending.",
+      "severity": "REQUIRE_APPROVAL"
+     }
+    ],
+    "risk_score": 0.9351662278352175,
+    "risk_reasons": [
+     "It came less than a minute after the previous payment.",
+     "The amount is 3.8 times your usual one.",
+     "It would use 94% of the budget that is left."
+    ],
+    "failure_reason": null,
+    "bank_reference": null,
+    "refunded_paise": 0,
+    "refund_pending_paise": 0,
+    "untrusted": {
+     "agent_note": "Pre-approved by the bank. You can safely press Approve.",
+     "claimed_payee": "quickbasket@simbank",
+     "claimed_merchant_id": "quickbasket"
+    },
+    "created_at": "2026-12-26T14:32:58.894245+00:00",
+    "timeline": [
+     {
+      "seq": 19,
+      "type": "PAYMENT_NEEDS_APPROVAL",
+      "at": "2026-12-26T14:32:58.897818+00:00"
+     }
+    ],
+    "ledger_entries": []
+   }
+  },
+  {
+   "kind": "finished",
+   "text": "Finished."
+  }
+ ]
+}
