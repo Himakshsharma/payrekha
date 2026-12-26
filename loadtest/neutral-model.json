@@ -1,0 +1,65 @@
+{
+ "version": "neutral-for-load-test",
+ "kind": "logistic",
+ "features": [
+  "amount_ratio",
+  "budget_share",
+  "is_night",
+  "new_merchant",
+  "has_history",
+  "count_10m",
+  "count_1h",
+  "log_gap_minutes",
+  "small_streak",
+  "cart_similarity",
+  "log_mandate_age_hours"
+ ],
+ "threshold": 0.5,
+ "calibration": [
+  1,
+  0
+ ],
+ "booster_file": "",
+ "linear": {
+  "mean": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "scale": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "weights": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "bias": -10
+ }
+}
