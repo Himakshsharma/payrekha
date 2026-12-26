@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.env
+.run/
+.venv/
+node_modules/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+loadtest/data.json
+attacks/results/e2e-*.json
+test-results/
+*.db
+*.egg-info/
