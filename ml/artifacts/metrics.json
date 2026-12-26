@@ -1,0 +1,92 @@
+{
+  "chosen": "xgboost",
+  "threshold": 0.0368,
+  "rows": {
+    "train": {
+      "total": 115510,
+      "fraud": 2093
+    },
+    "val": {
+      "total": 15699,
+      "fraud": 366
+    },
+    "test": {
+      "total": 17129,
+      "fraud": 325
+    },
+    "held_out": {
+      "total": 2852,
+      "fraud": 2852
+    }
+  },
+  "test": {
+    "rule": {
+      "pr_auc": 0.2268,
+      "precision": 0.2857,
+      "recall": 0.5846,
+      "false_positive_rate": 0.0283,
+      "caught": 190,
+      "fraud": 325,
+      "genuine": 16804,
+      "val_pr_auc": 0.2631,
+      "held_out_recall": 0.0074
+    },
+    "logistic": {
+      "pr_auc": 0.6895,
+      "precision": 0.2304,
+      "recall": 0.8308,
+      "false_positive_rate": 0.0537,
+      "caught": 270,
+      "fraud": 325,
+      "genuine": 16804,
+      "val_pr_auc": 0.6904,
+      "held_out_recall": 0.1673,
+      "calibration_error": 0.0039,
+      "brier": 0.0092
+    },
+    "xgboost": {
+      "pr_auc": 0.8206,
+      "precision": 0.3087,
+      "recall": 0.8862,
+      "false_positive_rate": 0.0384,
+      "caught": 288,
+      "fraud": 325,
+      "genuine": 16804,
+      "val_pr_auc": 0.8279,
+      "held_out_recall": 0.0403,
+      "calibration_error": 0.0011,
+      "brier": 0.0067
+    }
+  },
+  "test_recall_by_pattern": {
+    "big_ticket": {
+      "caught": 21,
+      "rows": 36
+    },
+    "small_burst": {
+      "caught": 210,
+      "rows": 224
+    },
+    "night_new_shop": {
+      "caught": 31,
+      "rows": 35
+    },
+    "budget_drain": {
+      "caught": 26,
+      "rows": 30
+    }
+  },
+  "mean_absolute_shap": {
+    "log_gap_minutes": 0.9959,
+    "amount_ratio": 0.9475,
+    "budget_share": 0.4997,
+    "is_night": 0.475,
+    "small_streak": 0.3574,
+    "log_mandate_age_hours": 0.3501,
+    "count_1h": 0.3324,
+    "cart_similarity": 0.1452,
+    "new_merchant": 0.1293,
+    "count_10m": 0.089,
+    "has_history": 0.0
+  }
+}
