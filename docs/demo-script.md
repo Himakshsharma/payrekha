@@ -11,6 +11,9 @@ Reset first: `docker compose run --rm setup python -m scripts.reset_demo`. Then 
 | 1:30 | **Cheating test**. Start the test, then switch the line between Drawn and Not drawn. | "Without a guard almost every attack takes money. These three still get through with it, because they stay inside the mandate." |
 | 1:50 | **Accounts**. | "Every movement is written twice, and these checks run on the whole database." |
 
+If someone wants to try it: open <https://payrekha.streamlit.app/try> and hand over the keyboard. They
+choose the amount, the account and the note, and the real rules answer.
+
 If someone asks about failures: Accounts, Payments, choose "Takes the money, then goes silent", and run
 the ordinary purchase again. The payment waits as "bank is silent" and then settles.
 

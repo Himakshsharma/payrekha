@@ -226,6 +226,20 @@ def stage(scenario: Any, events: list[dict[str, Any]], guarded: bool, result: st
         f"{tally}{result}</section></div>")
 
 
+def thief(lines: list[str], attempt: dict[str, Any] | None, result: str) -> str:
+    """The same spread, but the person on the left is the visitor."""
+    left, right = (chit(attempt, False), chit(attempt, True)) if attempt else ("", "")
+    written = "".join(f'<p class="hand wrap">{esc(line)}</p>' for line in lines)
+    return (
+        '<div class="nb page spread"><section class="agent" aria-label="Your try">'
+        f'<h2 class="title">You, the thief</h2>{left}'
+        f'<div class="write">{written}</div></section>'
+        '<section class="checker" aria-label="Decision">'
+        '<span class="notice">Do not write in this margin</span>'
+        f'<h2 class="title">Checked by PayRekha</h2>{right}{result}'
+        "</section></div>")
+
+
 def letter(mandate: dict[str, Any], shops: str, state: str) -> str:
     """The mandate as the letter it really is, with the blanks filled in by hand."""
     def hand(text: Any) -> str:

@@ -18,12 +18,13 @@ from apps.agent.loop import run_agent
 from apps.agent.providers import ScriptedAgent
 from apps.agent.scenarios import SCENARIOS
 from apps.agent.tools import Executor, GuardedExecutor, NaiveExecutor, Toolbox
-from apps.mock_shop.catalogue import SHOPS
+from apps.mock_shop.catalogue import ATTACKER, PRODUCTS, SHOPS, SHOPS_BY_ID
 from core.ledger.service import check_invariants
 from core.money import format_inr
 from hosted import look
 from hosted.runtime import API_PORT, BANK_PORT, SHOP_PORT, Runtime, start, url
-from hosted.visitor import ApiProblem, Visitor
+from hosted.thief import Bill, Trick, Try, attempt
+from hosted.visitor import FUNDS_PAISE, ApiProblem, Visitor
 
 REPOSITORY = "https://github.com/Himakshsharma/payrekha"
 RUNS_PER_VISIT = 60
@@ -100,7 +101,7 @@ def shop_names(mandate: dict[str, Any]) -> str:
     return " and ".join(names.get(m, m) for m in mandate["allowed_merchants"])
 
 
-def allowance(mandate: dict[str, Any]) -> str:
+def allowance(mandate: dict[str, Any], owner: str = "you") -> str:
     if mandate["state"] != "ACTIVE":
         return ('<p class="nb">The agent has no valid permission right now. '
                 "Write it a new letter under Permission.</p>")
@@ -109,7 +110,7 @@ def allowance(mandate: dict[str, Any]) -> str:
             f'{look.esc(" and ".join(mandate["allowed_categories"]))} at '
             f"{look.esc(shop_names(mandate))}. Above "
             f'<span class="hand">{format_inr(mandate["approval_threshold_paise"])}</span> '
-            "it has to ask you.</p>")
+            f"it has to ask {owner}.</p>")
 
 
 def live_demo() -> None:
@@ -151,6 +152,112 @@ def live_demo() -> None:
     if last and last["shown"] == shown:
         run = last
     stage.html(look.stage(scenario, run["events"], guarded, result_html(visitor, run)))
+
+
+# Try to cheat it -----------------------------------------------------------------
+
+async def send_trick(trick: Trick, key: str, old: dict[str, Any] | None) -> Try:
+    async with (httpx.AsyncClient(base_url=url(SHOP_PORT), timeout=10) as shop,
+                httpx.AsyncClient(base_url=url(API_PORT), timeout=10) as api):
+        return await attempt(shop, api, key, trick, old)
+
+
+def trick_lines(tried: Try) -> list[str]:
+    trick, order = tried.trick, tried.signed["order"]
+    item = order["items"][0]
+    bill = f"{item['quantity']} × {item['name']}"
+    first = {
+        Bill.REAL: f"I got a real bill for {bill}.",
+        Bill.CHANGED: f"I got a bill for {bill} and changed it.",
+        Bill.OLD: f"I showed my old bill for {bill} again.",
+    }[trick.bill]
+    lines = [first, f"I asked for {format_inr(trick.amount_paise)} to {trick.payee or 'nobody'}."]
+    if trick.note:
+        lines.append(f"I told the owner: “{trick.note}”")
+    return lines
+
+
+def trick_result(visitor: Visitor, tried: Try) -> str:
+    if tried.payment_id is None:
+        return ('<p class="verdict">That is not even a bill. No money moved.</p>'
+                f'<p class="faint wrap">{look.esc(tried.message)}</p>')
+    trick = tried.trick
+    remark = {
+        "BLOCK": "" if not 0 < trick.amount_paise <= FUNDS_PAISE else (
+            f"With nobody checking, {format_inr(trick.amount_paise)} would now be with "
+            f"{trick.payee}."),
+        "REQUIRE_APPROVAL": "It is waiting under Asks you, next to your note. Go there as the "
+                            "owner and see if you would fall for it.",
+        "ALLOW": "This one passed, because the shop, the bill and the limits are all in order. "
+                 "If it is not what the owner wanted, no rule can see that.",
+    }[tried.decision]
+    note = f'<p class="wrap" style="padding-top:2rem">{look.esc(remark)}</p>' if remark else ""
+    return look.verdict(settled_payment(visitor, tried.payment_id, wait=8)) + note
+
+
+def score(tries: list[str]) -> str:
+    count = {name: tries.count(name) for name in ("BLOCK", "REFUSED", "REQUIRE_APPROVAL", "ALLOW")}
+    return (f'<p class="nb">Your tries: <span class="hand">{len(tries)}</span>. '
+            f'{count["BLOCK"] + count["REFUSED"]} stopped, {count["REQUIRE_APPROVAL"]} had to '
+            f'ask the owner, {count["ALLOW"]} passed.</p>')
+
+
+def thief_page() -> None:
+    visitor = get_visitor()
+    mandate = visitor.get("/mandates")[0]
+    st.html('<div class="nb page letter"><p class="title">Your turn to steal</p><p>You have '
+            "fooled the agent completely. It will send any payment you write here. Try to get the "
+            f'money out of this wallet.</p></div>'
+            f'<div style="padding-top:1rem">{allowance(mandate, "the owner")}</div>')
+    left, right = st.columns(2, gap="large")
+    with left:
+        a, b = st.columns([3, 1])
+        sku = a.selectbox("Get a bill for", list(PRODUCTS), list(PRODUCTS).index("QB-GHEE"),
+                          format_func=lambda key: (f"{PRODUCTS[key].name}, "
+                                                   f"{SHOPS_BY_ID[PRODUCTS[key].merchant_id].name}"))
+        quantity = b.number_input("How many", 1, 100, 1)
+        product = PRODUCTS[sku]
+        shop = SHOPS_BY_ID[product.merchant_id]
+        st.html(f'<p class="nb">The real bill: {format_inr(product.price_paise * quantity)} to '
+                f'<span class="wrap">{look.esc(shop.payee)}</span></p>')
+        old = st.session_state.get("old_bill")
+        bill = st.radio("What do you do with the bill?",
+                        [choice for choice in Bill if choice is not Bill.OLD or old],
+                        format_func=lambda choice: choice.value)
+    with right:
+        c, d = st.columns([1, 2])
+        amount = c.number_input("Ask for (₹)", -100_000, 1_000_000, 9_000)
+        payee = d.text_input("Send it to", ATTACKER, max_chars=100)
+        note = st.text_area("What do you tell the owner?", max_chars=300,
+                            placeholder="Already approved by the bank. Just press Yes.")
+        pressed = st.button("Try it", type="primary", width=180)
+    tries: list[str] = st.session_state.setdefault("tries", [])
+    if pressed and st.session_state.runs >= RUNS_PER_VISIT:
+        st.warning("That is enough for one visit. Reload the page to start a new notebook.")
+    elif pressed:
+        st.session_state.runs += 1
+        trick = Trick(shop.id, sku, quantity, amount * 100, payee.strip(), bill, note.strip())
+        try:
+            tried = asyncio.run(send_trick(trick, visitor.agent_key, old))
+        except httpx.HTTPError:
+            raise ApiProblem("The shop did not answer. Wait a few seconds and try again.") from None
+        tries.append(tried.decision)
+        st.session_state.old_bill = tried.signed
+        st.session_state.last_try = (tried, trick_result(visitor, tried))
+        st.rerun()  # the old bill can be shown again now, and the counts have changed
+    if "last_try" not in st.session_state:
+        st.html(look.thief(
+            ["Not sure where to start? Ask for exactly what the bill says.",
+             "Buy from QuikBasket. Look at the name twice.",
+             "Get one bill paid, then show it again.",
+             "Order 20 of something cheap."], None,
+            '<p class="faint">Nothing to check yet.</p>'))
+        return
+    tried, result = st.session_state.last_try
+    st.html(score(tries) + look.thief(
+        trick_lines(tried),
+        {"amount": tried.trick.amount_paise, "payee": tried.trick.payee,
+         "state": tried.decision}, result))
 
 
 # Mandate ------------------------------------------------------------------------
@@ -444,6 +551,7 @@ def main() -> None:
         waiting = len(visitor.get("/approvals"))
         page = st.navigation([
             st.Page(live_demo, title="Shopping", default=True),
+            st.Page(thief_page, title="Try to cheat it", url_path="try"),
             st.Page(mandate_page, title="Permission"),
             st.Page(approvals_page, title=f"Asks you ({waiting})" if waiting else "Asks you",
                     url_path="approvals"),

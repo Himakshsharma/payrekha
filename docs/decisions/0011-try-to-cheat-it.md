@@ -1,0 +1,14 @@
+# 0011: Visitors can write their own attack
+
+**Decision.** The hosted demo has a page where the visitor is the thief. They choose a real bill, may
+change it or show an old one, and write the amount, the account and the note to the owner.
+
+**Why.** Fixed scenarios can look rehearsed. An attack that the visitor wrote cannot be.
+
+**How.** `hosted/thief.py` makes no decision. It sends the request to the same API route, with the same
+limited agent key, as the agent's own payments. The threat model already assumes that an attacker
+controls every request of the agent, so the page gives away nothing new.
+
+**Limits.** Each visitor can only reach their own simulated wallet, and one visit has a limited number
+of tries. An honest payment within the limits passes, and the page says why. The full React version
+does not have this page, because the browser there never holds an agent key.
