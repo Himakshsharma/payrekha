@@ -19,7 +19,12 @@ RULES: dict[str, list[str]] = json.loads((SHARED / "rules.json").read_text(encod
 
 # Streamlit's own parts, fitted to the same look.
 WIDGETS = """
+/* On Streamlit Cloud an invisible toolbar covers the whole top of the page. Only its buttons may
+   take a click, so that the menu below it works. */
 [data-testid="stHeader"] { background:none; }
+[data-testid="stHeader"], [data-testid="stHeader"] * { pointer-events:none !important; }
+[data-testid="stHeader"] :is(a, button), [data-testid="stHeader"] :is(a, button) * {
+  pointer-events:auto !important; }
 [data-testid="stMainBlockContainer"] { max-width:none; padding:0; }
 [data-testid="stMain"] { overflow-x:clip; }
 .st-key-left, .st-key-page { padding:1.6rem clamp(1.1rem, 3.6vw, 3.4rem) 2.5rem; }
@@ -63,6 +68,7 @@ WIDGETS = """
     width:100%; height:auto; }
 }
 @media (width < 40rem) {
+  .st-key-left, .st-key-page { padding-top:3.75rem; }
   .st-key-nav { gap:.9rem; }
   .st-key-nav .name { font-size:1.35rem; }
 }

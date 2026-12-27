@@ -131,3 +131,28 @@ async def test_the_proof(page):
     await expect(page.get_by_text("It was paid once.")).to_be_visible()
     await page.get_by_role("button", name="Get back ₹420").click()
     await expect(page.get_by_text("Refunded", exact=True)).to_be_visible()
+
+
+# What Streamlit Cloud puts over the top of the page. It is not there on a local run.
+CLOUD_TOOLBAR = """
+const bar = document.createElement('div')
+bar.style = 'position:absolute; inset:0; height:3.75rem; pointer-events:auto; text-align:right'
+bar.innerHTML = '<button id="share" onclick="this.textContent = 1">Share</button>'
+document.querySelector('[data-testid=stHeader]').append(bar)
+"""
+
+
+@pytest.mark.parametrize("width", [1280, 1024, 375])
+async def test_the_menu_works_below_the_cloud_toolbar(page, width):
+    await page.set_viewport_size({"width": width, "height": 800})
+    await page.goto(URL)
+    await expect(page.get_by_role("button", name="Send the agent")).to_be_visible()
+    await page.evaluate(CLOUD_TOOLBAR)
+    for link, title in (("My limits", "How much may the agent spend?"),
+                        ("Proof", "45 tricks."), ("Try it", "The AI shops.")):
+        spot = page.get_by_role("link", name=link)
+        box = await spot.bounding_box()
+        await page.mouse.click(box["x"] + box["width"] / 2, box["y"] + 5)
+        await answer(page, title)
+    await page.locator("#share").click()
+    await expect(page.locator("#share")).to_have_text("1")
