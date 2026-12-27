@@ -272,6 +272,139 @@
   rotate: 0.9deg;
 }
 
+/* A rule opens and says why it is there. */
+.nb .rules details {
+  flex: 1;
+  min-width: 0;
+}
+.nb .rules summary {
+  cursor: pointer;
+  list-style: none;
+  text-decoration: underline dotted 1px var(--faint);
+  text-underline-offset: 0.3rem;
+}
+.nb .rules summary::-webkit-details-marker {
+  display: none;
+}
+.nb .rules summary:hover,
+.nb .rules details[open] summary {
+  text-decoration: underline solid 1px var(--red);
+}
+.nb .why {
+  color: var(--faint);
+  display: block;
+  font-size: 1rem;
+}
+.nb.intro {
+  font-size: 1.25rem;
+  max-width: 62ch;
+}
+.nb .title.alone,
+h2.nb.title {
+  color: var(--ball);
+  font: 700 1.5rem/2rem var(--hand);
+  margin: 0;
+  padding: 1rem 0 0;
+}
+.nb .blank-line {
+  border-bottom: 1.5px solid var(--print);
+  display: inline-block;
+  width: 8rem;
+}
+.nb.would {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.nb.would li {
+  display: flex;
+  gap: 0.7rem;
+  margin: 0;
+}
+.nb.would .mark {
+  margin-top: 0.25rem;
+}
+
+/* The slip that a visitor writes on and drags across the line. */
+.try .track {
+  height: 12rem;
+}
+.try.over > .agent {
+  border-right-color: var(--red);
+}
+.slip {
+  cursor: grab;
+  margin: 0;
+  max-width: 19rem;
+  touch-action: none;
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  user-select: none;
+  width: 17.5rem;
+  z-index: 2;
+}
+.slip.lifted {
+  cursor: grabbing;
+  rotate: 1.4deg;
+  transition: none;
+}
+.slip.waiting {
+  pointer-events: none;
+}
+.slip.stopped::after {
+  pointer-events: none;
+}
+.slip .blank {
+  align-items: baseline;
+  display: flex;
+  gap: 0.35rem;
+  line-height: 2.1rem;
+}
+.slip .sum {
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+.slip input {
+  background: none;
+  border: 0;
+  border-bottom: 1px dotted var(--faint);
+  border-radius: 0;
+  color: var(--ball);
+  flex: 1;
+  font: inherit !important; /* the hosted page sets a size for its own fields */
+  min-width: 0;
+  padding: 0;
+  user-select: text;
+}
+.slip input:focus {
+  border-bottom: 2px solid var(--ball);
+  outline: 0;
+}
+.slip .word {
+  display: block;
+  min-height: 1.6rem;
+}
+.try .hint {
+  padding-top: 0;
+}
+.try .push {
+  background: var(--ball);
+  border: 0;
+  border-radius: 3px;
+  color: var(--paper);
+  cursor: pointer;
+  display: block;
+  font: inherit;
+  height: 3rem;
+  margin: 0.5rem 0;
+  padding: 0 1.25rem;
+}
+.try .push:focus-visible,
+.nb summary:focus-visible,
+.sums .spot:focus-visible {
+  outline: 3px solid var(--ball);
+  outline-offset: 2px;
+}
+
 /* Pen marks. */
 .mark,
 .nb .rules li::before,
@@ -467,10 +600,20 @@
   background-image: none, none, linear-gradient(transparent calc(2rem - 1px), var(--rule) 0);
 }
 .sums .row > .spot {
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  display: grid;
+  padding: 0.15rem;
   position: absolute;
-  top: 0.2rem;
+  top: 0.1rem;
   transition: left 0.6s cubic-bezier(0.16, 1, 0.3, 1);
   translate: -50% 0;
+}
+.sums .row > .spot:hover,
+.sums .row > .spot[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--marker) 70%, transparent);
 }
 .sums .mark.away {
   align-items: center;

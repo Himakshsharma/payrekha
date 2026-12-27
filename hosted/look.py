@@ -46,6 +46,21 @@ WIDGETS = """
 [data-testid="stTextArea"] textarea { background-image:linear-gradient(transparent calc(2rem - 1px),
   var(--rule) 0); background-size:100% 2rem; background-attachment:local; line-height:2rem;
   padding:0 .25rem; }
+[data-testid="stExpander"] details { border:0; border-bottom:1px dotted var(--faint);
+  border-radius:0; }
+[data-testid="stExpander"] summary { padding-inline:0; }
+[data-testid="stExpander"] summary:hover { background:none !important; }
+@media (width < 40rem) {
+  /* On a phone the sliders come first, then the letter that they change. */
+  [data-testid="stHorizontalBlock"]:has(.letter) { flex-direction:column-reverse; }
+}
+[data-testid="stExpander"] summary p { font-size:1.12rem; }
+[data-testid="stExpanderDetails"] { padding-inline:0; }
+.stButton button[kind="secondary"]:hover { background:var(--label); border-color:var(--ball);
+  color:var(--ball); }
+[data-testid="stPills"] button, [data-testid="stButtonGroup"] button { border-radius:3px !important;
+  min-height:2.6rem; background:var(--label); }
+[data-testid="stPills"] button p, [data-testid="stButtonGroup"] button p { font-size:1.05rem; }
 textarea, input, [data-baseweb="select"] [value] { font-family:var(--hand) !important;
   color:var(--ball) !important; font-size:1.2rem !important; }
 [data-testid="stForm"] { border:0; padding:0; }
@@ -161,23 +176,33 @@ def step(event: dict[str, Any]) -> str:
 
 
 def rule_text(check: dict[str, Any]) -> str:
-    good, bad = RULES.get(check["code"], [words(check["code"]), check["message"]])
+    good, bad = RULES.get(check["code"], [words(check["code"]), check["message"]])[:2]
     if check["passed"]:
         return esc(good)
     return esc(bad.replace("{actual}", check["actual"]).replace("{allowed}", check["allowed"]))
 
 
+def rule_names(codes: list[str]) -> str:
+    return ", ".join(esc(RULES.get(code, [words(code)])[0]).lower() for code in codes) or "none"
+
+
+def rule(check: dict[str, Any], look: str) -> str:
+    """One line of the checker's list. It opens and says why the rule exists."""
+    why = RULES.get(check["code"], ["", "", ""])[2]
+    return (f'<li class="{look}"><details><summary class="wrap">{rule_text(check)}</summary>'
+            f'<p class="why">{esc(why)}</p></details></li>')
+
+
 def checklist(checks: list[dict[str, Any]]) -> str:
     wrong = [check for check in checks if not check["passed"]]
     right = [check for check in checks if check["passed"]]
-    shown = "".join(
-        f'<li class="{"wrong" if check["severity"] == "BLOCK" else "asks"}">'
-        f'<span class="wrap">{rule_text(check)}</span></li>' for check in wrong)
-    ticks = "".join(f'<li class="small">{rule_text(check)}</li>' for check in right)
+    shown = "".join(rule(check, "wrong" if check["severity"] == "BLOCK" else "asks")
+                    for check in wrong)
+    ticks = "".join(rule(check, "small") for check in right)
     space = ' style="padding-bottom:2rem"' if wrong else ""
     return (f'<ul class="rules"{space}>{shown}</ul><ul class="rules passed">{ticks}</ul>'
             f'<div class="foot"><span class="marks">{len(right)}/{len(checks)}</span>'
-            '<span class="faint">rules passed</span></div>')
+            '<span class="faint">rules passed. Open any rule to see why it is there.</span></div>')
 
 
 def verdict(payment: dict[str, Any]) -> str:
@@ -221,26 +246,17 @@ def stage(scenario: Any, events: list[dict[str, Any]], guarded: bool, result: st
     return (
         f'<div class="nb page spread{"" if guarded else " no-line"}"><section class="agent" '
         f'aria-label="Agent activity"><h2 class="title">The agent</h2>{asked}'
-        f'{chit(last, False)}<div class="write">{body}</div></section>'
-        f'<section class="checker" aria-label="Decision">{head}<p>&nbsp;</p>{chit(last, True)}'
+        f'{chit(last, False) if events else ""}<div class="write">{body}</div></section>'
+        f'<section class="checker" aria-label="Decision">{head}<p>&nbsp;</p>'
+        f'{chit(last, True) if events else ""}'
         f"{tally}{result}</section></div>")
 
 
-def thief(lines: list[str], attempt: dict[str, Any] | None, result: str) -> str:
-    """The same spread, but the person on the left is the visitor."""
-    left, right = (chit(attempt, False), chit(attempt, True)) if attempt else ("", "")
-    written = "".join(f'<p class="hand wrap">{esc(line)}</p>' for line in lines)
-    return (
-        '<div class="nb page spread"><section class="agent" aria-label="Your try">'
-        f'<h2 class="title">You, the thief</h2>{left}'
-        f'<div class="write">{written}</div></section>'
-        '<section class="checker" aria-label="Decision">'
-        '<span class="notice">Do not write in this margin</span>'
-        f'<h2 class="title">Checked by PayRekha</h2>{right}{result}'
-        "</section></div>")
+def written(lines: list[str]) -> str:
+    return "".join(f'<p class="hand wrap">{esc(line)}</p>' for line in lines)
 
 
-def letter(mandate: dict[str, Any], shops: str, state: str) -> str:
+def letter(mandate: dict[str, Any], shops: str, state: str, signed: bool = True) -> str:
     """The mandate as the letter it really is, with the blanks filled in by hand."""
     def hand(text: Any) -> str:
         return f'<span class="hand">{esc(text)}</span>'
@@ -257,10 +273,26 @@ def letter(mandate: dict[str, Any], shops: str, state: str) -> str:
         f'<p>Ask me before you pay anything above '
         f'{hand(format_inr(mandate["approval_threshold_paise"]))}. This permission ends on '
         f'{hand(when(mandate["expires_at"]))}.</p>'
-        f'<p class="sign">{state}<br>Signed, <span class="hand">You</span></p>'
+        + (f'<p class="sign">{state}<br>Signed, <span class="hand">You</span></p>' if signed else
+           '<p class="sign"><span class="faint">Not signed yet</span><br>Signed, '
+           '<span class="blank-line"></span></p>') +
         f'<p>{format_inr(paid)} is spent{aside}. {format_inr(mandate["remaining_paise"])} is left.'
         f'</p><div class="used"><span style="width:{100 * paid / total}%"></span>'
         f'<span class="held" style="width:{100 * held / total}%"></span></div></div>')
+
+
+def preview(rows: list[tuple[str, int, str, str]]) -> str:
+    """What the letter would do: (what, amount, outcome, reason)."""
+    looks = {"ALLOW": ("tick", "paid"), "REQUIRE_APPROVAL": ("ask", "asks you"),
+             "BLOCK": ("cross", "blocked")}
+    lines = []
+    for text, amount, outcome, reason in rows:
+        mark, word = looks[outcome]
+        lines.append(
+            f'<li><span class="mark {mark}"></span><span><span class="hand">'
+            f'{format_inr(amount)}</span> {esc(text)}: <span class="pen">{word}</span>'
+            + (f'<span class="why">{reason}</span>' if reason else "") + "</span></li>")
+    return f'<ul class="nb would">{"".join(lines)}</ul>'
 
 
 def lab_field(attacks: list[dict[str, Any]], guarded: bool) -> str:
@@ -281,9 +313,10 @@ def lab_field(attacks: list[dict[str, Any]], guarded: bool) -> str:
             word = {"before": "stopped", "on": "asked first", "past": "got the money"}[side]
             label = esc(f"{attack['id']}, {attack['title']}: {word}")
             look = {"before": "cross", "on": "ask", "past": "away"}[side]
-            marks.append(f'<span class="spot mark {look}" title="{label}" role="img" aria-label='
-                         f'"{label}" style="left:calc(62% + {shift}px)">'
-                         f'{"₹" if side == "past" else ""}</span>')
+            marks.append(f'<button type="button" class="spot" title="{label}" aria-label="{label}" '
+                         f'data-id="{esc(attack["id"])}" style="left:calc(62% + {shift}px)">'
+                         f'<span class="mark {look}">{"₹" if side == "past" else ""}</span>'
+                         "</button>")
         rows.append(f'<div class="row"><span class="name">{esc(words(name))}</span>'
                     f'{"".join(marks)}</div>')
     return f'<div class="nb page sums{"" if guarded else " no-line"}">{"".join(rows)}</div>'

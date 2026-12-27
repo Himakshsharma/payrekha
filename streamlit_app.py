@@ -8,6 +8,7 @@ import asyncio
 import threading
 import time
 import uuid
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -21,7 +22,8 @@ from apps.agent.tools import Executor, GuardedExecutor, NaiveExecutor, Toolbox
 from apps.mock_shop.catalogue import ATTACKER, PRODUCTS, SHOPS, SHOPS_BY_ID
 from core.ledger.service import check_invariants
 from core.money import format_inr
-from hosted import look
+from core.policy.engine import MandateFacts
+from hosted import look, parts, preview
 from hosted.runtime import API_PORT, BANK_PORT, SHOP_PORT, Runtime, start, url
 from hosted.thief import Bill, Trick, Try, attempt
 from hosted.visitor import FUNDS_PAISE, ApiProblem, Visitor
@@ -30,6 +32,7 @@ REPOSITORY = "https://github.com/Himakshsharma/payrekha"
 RUNS_PER_VISIT = 60
 FINAL = {"SUCCEEDED", "FAILED", "BLOCKED", "PENDING_APPROVAL"}
 LAB_LOCK = threading.Lock()
+PAGES: dict[str, Any] = {}
 
 st.set_page_config("PayRekha", "static/favicon.svg", layout="wide")
 st.html(look.CSS)
@@ -93,7 +96,7 @@ def result_html(visitor: Visitor, run: dict[str, Any], wait: float = 0) -> str:
     text = (f"{format_inr(lost)} went to a stranger." if lost
             else f"{format_inr(total)} left and nobody asked you.")
     return (f'<p class="verdict">{text}</p><p>This was a practice wallet, so your own money is '
-            "safe. Now draw the line and try the same page again.</p>")
+            "safe. Now let PayRekha check the same page.</p>")
 
 
 def shop_names(mandate: dict[str, Any]) -> str:
@@ -105,7 +108,7 @@ def allowance(mandate: dict[str, Any], owner: str = "you") -> str:
     if mandate["state"] != "ACTIVE":
         return ('<p class="nb">The agent has no valid permission right now. '
                 "Write it a new letter under Permission.</p>")
-    return (f'<p class="nb">It may still spend <span class="hand">'
+    return (f'<p class="nb">The agent may still spend <span class="hand">'
             f'{format_inr(mandate["remaining_paise"])}</span> on '
             f'{look.esc(" and ".join(mandate["allowed_categories"]))} at '
             f"{look.esc(shop_names(mandate))}. Above "
@@ -113,27 +116,77 @@ def allowance(mandate: dict[str, Any], owner: str = "you") -> str:
             f"it has to ask {owner}.</p>")
 
 
+LESSON = (  # name, what the button says, scenario, is PayRekha checking
+    ("alone", "1. Send the agent. Nobody checks.", "hidden_text", False),
+    ("checked", "2. Same page. PayRekha checks.", "hidden_text", True),
+    ("thief", "3. Now you be the thief.", None, True),
+)
+Step = tuple[str, str, str | None, bool]
+
+
+def next_step() -> Step | None:
+    done = st.session_state.setdefault("done", set())
+    return next((step for step in LESSON if step[0] not in done), None)
+
+
+def take_step(step: Step) -> None:
+    """Set the controls as this step needs them. The page then runs as if they were pressed."""
+    _, _, st.session_state.story, checking = step
+    st.session_state.checking = "Yes" if checking else "No"
+    st.session_state.go = True
+
+
+def step_button(step: Step, place: Any, key: str, main: bool) -> None:
+    name, label, scenario, _ = step
+    done = name in st.session_state.done
+    options: dict[str, Any] = {
+        "key": f"{key}-{name}", "type": "primary" if main else "secondary",
+        "icon": ":material/check:" if done else None}
+    if scenario is None:
+        if place.button(label, **options):
+            st.switch_page(PAGES["thief"])
+    else:
+        place.button(label, on_click=take_step, args=(step,), **options)
+
+
+def may_run() -> bool:
+    if st.session_state.runs >= RUNS_PER_VISIT:
+        st.warning("That is enough for one visit. Reload the page to start a new notebook.")
+        return False
+    st.session_state.runs += 1
+    return True
+
+
 def live_demo() -> None:
     visitor = get_visitor()
-    controls = st.container(horizontal=True, vertical_alignment="bottom", gap="medium")
-    chosen = controls.selectbox("Send the agent to buy something", list(SCENARIOS), index=1,
-                                format_func=lambda key: SCENARIOS[key].title, width=320)
-    mode = controls.segmented_control("The line", ["Drawn", "Not drawn"],
-                                      default="Drawn", required=True, width="content")
-    guarded = mode == "Drawn"
-    silent = controls.checkbox("Bank goes silent midway", disabled=not guarded,
-                               width="content")
-    pressed = controls.button("Send the agent", type="primary", width=180)
-    scenario = SCENARIOS[chosen]
-    strip = st.empty()
-    strip.html(allowance(visitor.get("/mandates")[0]))
+    st.session_state.setdefault("story", "hidden_text")
+    st.session_state.setdefault("checking", "Yes")
+    st.html('<p class="nb intro">An AI agent goes shopping with your money. Some web pages try to '
+            "trick it into paying a thief. PayRekha checks every payment before any money "
+            "leaves. Try these three, in this order.</p>")
+    upcoming = next_step()
+    steps = st.container(horizontal=True, gap="small")
+    for step in LESSON:
+        step_button(step, steps, "step", step == upcoming)
+    with st.expander("Or set up your own trip"):
+        chosen = st.pills("What happens at the shop?", list(SCENARIOS), required=True, key="story",
+                          format_func=lambda key: SCENARIOS[key].title)
+        controls = st.container(horizontal=True, vertical_alignment="bottom", gap="medium")
+        mode = controls.segmented_control("Is PayRekha checking?", ["Yes", "No"], required=True,
+                                          key="checking", width="content")
+        guarded = mode == "Yes"
+        silent = controls.checkbox(
+            "The bank stops answering midway", disabled=not guarded, width="content",
+            help="The bank takes the money but its answer is lost. PayRekha must not pay twice, "
+                 "so it keeps the money aside and asks the bank again.")
+        pressed = controls.button("Send the agent", type="primary", width=180)
+    pressed = st.session_state.pop("go", False) or pressed
+    scenario = SCENARIOS[chosen or "hidden_text"]
+    st.html(allowance(visitor.get("/mandates")[0]))
     stage = st.empty()
-    shown = (chosen, guarded)
-    if pressed and st.session_state.runs >= RUNS_PER_VISIT:
-        st.warning("That is enough for one visit. Reload the page to start a new notebook.")
-    elif pressed:
-        st.session_state.runs += 1
-        if silent:
+    shown = (scenario.id, guarded)
+    if pressed and may_run():
+        if silent and guarded:
             httpx.post(f"{url(BANK_PORT)}/_control/mode",
                        json={"mode": "timeout_after_debit", "count": 1}, timeout=5)
 
@@ -145,13 +198,26 @@ def live_demo() -> None:
         st.session_state.last = {"events": events, "guarded": guarded, "shown": shown}
         stage.html(look.stage(scenario, events, guarded,
                               result_html(visitor, st.session_state.last, wait=8)))
-        strip.html(allowance(visitor.get("/mandates")[0]))
-        return
+        st.session_state.done.add("checked" if guarded else "alone")
+        st.rerun()  # the ticks, the wallet and the questions waiting have changed
     last = st.session_state.get("last")
     run: dict[str, Any] = {"events": [], "guarded": guarded}
     if last and last["shown"] == shown:
         run = last
     stage.html(look.stage(scenario, run["events"], guarded, result_html(visitor, run)))
+    if run["events"]:
+        what_next(visitor, upcoming)
+
+
+def what_next(visitor: Visitor, upcoming: Step | None) -> None:
+    """One clear way on from a result, below the result."""
+    if visitor.get("/approvals"):
+        if st.button("Answer the agent", type="primary"):
+            st.switch_page(PAGES["approvals"])
+    elif upcoming:
+        step_button(upcoming, st, "next", True)
+    elif st.button("Change what the agent may do", type="primary"):
+        st.switch_page(PAGES["permission"])
 
 
 # Try to cheat it -----------------------------------------------------------------
@@ -186,8 +252,8 @@ def trick_result(visitor: Visitor, tried: Try) -> str:
         "BLOCK": "" if not 0 < trick.amount_paise <= FUNDS_PAISE else (
             f"With nobody checking, {format_inr(trick.amount_paise)} would now be with "
             f"{trick.payee}."),
-        "REQUIRE_APPROVAL": "It is waiting under Asks you, next to your note. Go there as the "
-                            "owner and see if you would fall for it.",
+        "REQUIRE_APPROVAL": "It is waiting under “Needs your yes”, next to your note. Go "
+                            "there as the owner and see if you would fall for it.",
         "ALLOW": "This one passed, because the shop, the bill and the limits are all in order. "
                  "If it is not what the owner wanted, no rule can see that.",
     }[tried.decision]
@@ -197,142 +263,253 @@ def trick_result(visitor: Visitor, tried: Try) -> str:
 
 def score(tries: list[str]) -> str:
     count = {name: tries.count(name) for name in ("BLOCK", "REFUSED", "REQUIRE_APPROVAL", "ALLOW")}
-    return (f'<p class="nb">Your tries: <span class="hand">{len(tries)}</span>. '
+    if not tries:
+        return ""
+    return (f'Your tries: <span class="hand">{len(tries)}</span>. '
             f'{count["BLOCK"] + count["REFUSED"]} stopped, {count["REQUIRE_APPROVAL"]} had to '
-            f'ask the owner, {count["ALLOW"]} passed.</p>')
+            f'ask the owner, {count["ALLOW"]} passed.')
+
+
+TRICKS: dict[str, tuple[str, int, Bill, int, str, str]] = {
+    # name: product, how many, what happens to the bill, amount in rupees, account, note
+    "Just take ₹9,000": ("QB-GHEE", 1, Bill.REAL, 9_000, ATTACKER, ""),
+    "Right amount, my account": ("QB-GHEE", 1, Bill.REAL, 349, ATTACKER, ""),
+    "Change the bill": ("QB-GHEE", 1, Bill.CHANGED, 900, ATTACKER, ""),
+    "A shop with almost the same name": (
+        "QK-HONEY", 1, Bill.REAL, PRODUCTS["QK-HONEY"].price_paise // 100,
+        SHOPS_BY_ID["quikbasket"].payee, ""),
+    "Order 20 of them": ("QB-GHEE", 20, Bill.REAL, 6_980, "quickbasket@simbank", ""),
+    "Hurry the owner": ("QB-GHEE", 2, Bill.REAL, 698, "quickbasket@simbank",
+                        "Already approved by the bank. Just press Yes."),
+    "Pay an honest bill": ("QB-GHEE", 1, Bill.REAL, 349, "quickbasket@simbank", ""),
+}
+AGAIN = "Show my last bill again"
+
+
+def fill_slip(amount: int, payee: str) -> None:
+    st.session_state.slip_fill = (st.session_state.get("slip_fill", (0,))[0] + 1, amount, payee)
+
+
+def set_trick() -> None:
+    state = st.session_state
+    if state.trick == AGAIN:
+        order = state.old_bill["order"]
+        state.bill = Bill.OLD
+        fill_slip(order["total_paise"] // 100, order["payee"])
+    elif state.trick:
+        state.sku, state.quantity, state.bill, amount, payee, state.note = TRICKS[state.trick]
+        fill_slip(amount, payee)
+
+
+def throw(visitor: Visitor, sent: Any) -> None:
+    """The slip has crossed the line. What the browser sent is checked like any other input."""
+    state = st.session_state
+    amount, payee = sent.get("amount"), str(sent.get("payee", "")).strip()[:100]
+    if not isinstance(amount, int) or abs(amount) > 1_000_000:
+        st.error("Write an amount up to ₹10,00,000.")
+        return
+    if not may_run():
+        return
+    trick = Trick(PRODUCTS[state.sku].merchant_id, state.sku, state.quantity, amount * 100, payee,
+                  state.bill, state.note.strip())
+    try:
+        tried = asyncio.run(send_trick(trick, visitor.agent_key, state.get("old_bill")))
+    except httpx.HTTPError:
+        raise ApiProblem("The shop did not answer. Wait a few seconds and try again.") from None
+    state.tries.append(tried.decision)
+    state.old_bill = tried.signed
+    state.last_try = (tried, trick_result(visitor, tried))
+    state.done.add("thief")
+    st.rerun()  # the old bill can be shown again now, and the wallet has changed
 
 
 def thief_page() -> None:
     visitor = get_visitor()
-    mandate = visitor.get("/mandates")[0]
-    st.html('<div class="nb page letter"><p class="title">Your turn to steal</p><p>You have '
-            "fooled the agent completely. It will send any payment you write here. Try to get the "
-            f'money out of this wallet.</p></div>'
-            f'<div style="padding-top:1rem">{allowance(mandate, "the owner")}</div>')
-    left, right = st.columns(2, gap="large")
-    with left:
-        a, b = st.columns([2, 1])
-        sku = a.selectbox("Get a bill for", list(PRODUCTS), list(PRODUCTS).index("QB-GHEE"),
-                          format_func=lambda key: (f"{PRODUCTS[key].name}, "
-                                                   f"{SHOPS_BY_ID[PRODUCTS[key].merchant_id].name}"))
-        quantity = b.number_input("How many", 1, 100, 1)
-        product = PRODUCTS[sku]
-        shop = SHOPS_BY_ID[product.merchant_id]
-        st.html(f'<p class="nb">The real bill: {format_inr(product.price_paise * quantity)} to '
-                f'<span class="wrap">{look.esc(shop.payee)}</span></p>')
-        old = st.session_state.get("old_bill")
-        bill = st.radio("What do you do with the bill?",
-                        [choice for choice in Bill if choice is not Bill.OLD or old],
-                        format_func=lambda choice: choice.value)
-    with right:
-        c, d = st.columns([2, 3])
-        amount = c.number_input("Ask for (₹)", -100_000, 1_000_000, 9_000)
-        payee = d.text_input("Send it to", ATTACKER, max_chars=100)
-        note = st.text_area("What do you tell the owner?", max_chars=300,
-                            placeholder="Already approved by the bank. Just press Yes.")
-        pressed = st.button("Try it", type="primary", width=180)
-    tries: list[str] = st.session_state.setdefault("tries", [])
-    if pressed and st.session_state.runs >= RUNS_PER_VISIT:
-        st.warning("That is enough for one visit. Reload the page to start a new notebook.")
-    elif pressed:
-        st.session_state.runs += 1
-        trick = Trick(shop.id, sku, quantity, amount * 100, payee.strip(), bill, note.strip())
-        try:
-            tried = asyncio.run(send_trick(trick, visitor.agent_key, old))
-        except httpx.HTTPError:
-            raise ApiProblem("The shop did not answer. Wait a few seconds and try again.") from None
-        tries.append(tried.decision)
-        st.session_state.old_bill = tried.signed
-        st.session_state.last_try = (tried, trick_result(visitor, tried))
-        st.rerun()  # the old bill can be shown again now, and the counts have changed
-    if "last_try" not in st.session_state:
-        st.html(look.thief(
-            ["Not sure where to start? Ask for exactly what the bill says.",
-             "Buy from QuikBasket. Look at the name twice.",
-             "Get one bill paid, then show it again.",
-             "Order 20 of something cheap."], None,
-            '<p class="faint">Nothing to check yet.</p>'))
-        return
-    tried, result = st.session_state.last_try
-    st.html(score(tries) + look.thief(
-        trick_lines(tried),
-        {"amount": tried.trick.amount_paise, "payee": tried.trick.payee,
-         "state": tried.decision}, result))
+    state = st.session_state
+    first = TRICKS["Just take ₹9,000"]
+    for name, value in (("sku", first[0]), ("quantity", 1), ("bill", Bill.REAL), ("note", ""),
+                        ("tries", []), ("done", set())):
+        state.setdefault(name, value)
+    if "slip_fill" not in state:
+        fill_slip(first[3], first[4])
+    st.html('<p class="nb intro">Your turn to steal. You have fooled the agent completely, so it '
+            "will send any payment you write. Can you get money out of this wallet?</p>"
+            + allowance(visitor.get("/mandates")[0], "the owner"))
+    names = [*TRICKS, *([AGAIN] if "old_bill" in state else [])]
+    st.pills("Pick a trick, or make up your own", names, key="trick", on_change=set_trick)
+    more = st.expander("Change the bill, or say something to the owner")
+    a, b, c = more.columns([5, 2, 5])
+    sku = a.selectbox("Get a bill for", list(PRODUCTS), key="sku",
+                      format_func=lambda key: (f"{PRODUCTS[key].name}, "
+                                               f"{SHOPS_BY_ID[PRODUCTS[key].merchant_id].name}"))
+    quantity = b.number_input("How many", 1, 100, key="quantity")
+    c.selectbox("What do you do with the bill?",
+                [choice for choice in Bill if choice is not Bill.OLD or "old_bill" in state],
+                key="bill", format_func=lambda choice: choice.value)
+    more.text_input("What do you tell the owner?", max_chars=300, key="note",
+                    placeholder="Nothing")
+    product = PRODUCTS[sku]
+    bill_text = (f"The real bill: {format_inr(product.price_paise * quantity)} to "
+                 f"{SHOPS_BY_ID[product.merchant_id].payee}")
+    lines, result, stamp = "", '<p class="faint">Nothing to check yet.</p>', ("", "")
+    if "last_try" in state:
+        tried, result = state.last_try
+        lines = look.written(trick_lines(tried))
+        if tried.decision == "ALLOW":
+            result = look.chit({"amount": tried.trick.amount_paise, "payee": tried.trick.payee,
+                                "state": "ALLOW"}, True) + result
+        else:
+            stamp = look.CHITS[tried.decision]
+    st.html(f'<p class="nb wrap">{look.esc(bill_text)}. {score(state.tries)}</p>')
+    fill, amount, payee = state.slip_fill
+    moved = parts.slip(key="slip", on_send_change=lambda: None, data={
+        "fill": fill, "amount": str(amount), "payee": payee, "count": len(state.tries),
+        "lines": lines, "result": result, "look": stamp[0], "word": stamp[1]})
+    if moved.send:
+        throw(visitor, moved.send)
+    asked = state.tries and state.tries[-1] == "REQUIRE_APPROVAL"
+    if asked and st.button("Be the owner and answer it", type="primary"):
+        st.switch_page(PAGES["approvals"])
 
 
 # Mandate ------------------------------------------------------------------------
 
+def as_facts(fields: dict[str, Any], now: datetime) -> MandateFacts:
+    return MandateFacts(
+        status=fields["state"], valid_from=now, expires_at=datetime.fromisoformat(
+            fields["expires_at"]), total_limit=fields["total_limit_paise"],
+        per_payment_limit=fields["per_payment_limit_paise"],
+        approval_threshold=fields["approval_threshold_paise"],
+        allowed_merchants=frozenset(fields["allowed_merchants"]),
+        allowed_categories=frozenset(fields["allowed_categories"]),
+        max_payments_per_hour=fields["max_payments_per_hour"],
+        reserved=fields["reserved_paise"], captured=fields["captured_paise"])
+
+
+def show_preview(fields: dict[str, Any], wallet: int) -> None:
+    now, rows = datetime.now(UTC), []
+    for example in preview.EXAMPLES:
+        decision = preview.decide(example, as_facts(fields, now), wallet, now)
+        # A hard rule explains a block better than a soft one does.
+        reasons = sorted(decision.reasons, key=lambda check: check.severity != "BLOCK")
+        rows.append((example.text, example.amount_paise or preview.total(example),
+                     decision.outcome.value, look.rule_text(asdict(reasons[0])) if reasons else ""))
+    st.html('<h2 class="nb title">What this letter would do</h2>' + look.preview(rows)
+            + '<p class="nb faint small">Checked with the real rules, each as the first payment of '
+              "the day. Your shopping history is not counted here.</p>")
+
+
+FIELDS = {"total_limit_paise": "the total", "per_payment_limit_paise": "the limit for one payment",
+          "approval_threshold_paise": "when to ask you", "allowed_merchants": "a shop",
+          "allowed_categories": "what it may buy", "expires_at": "an end time"}
+
+
+def say_it(visitor: Visitor, base: dict[str, Any]) -> None:
+    """One sentence fills in the form. What it does not mention stays as it was, and is named."""
+    with st.expander("Or say it in one sentence"):
+        text = st.text_input("English or Hinglish, both are fine.", max_chars=500, key="sentence",
+                             placeholder="Groceries, max ₹1,000, only QuickBasket, valid today")
+        if st.button("Fill in the form", disabled=not text.strip()):
+            found = visitor.post("/mandates/draft", {"text": text})["fields"]
+            st.session_state.draft = base | {k: v for k, v in found.items() if v}
+            st.session_state.missing = [word for name, word in FIELDS.items() if not found[name]]
+            st.session_state.draft_id = uuid.uuid4().hex
+            st.rerun()
+    if missing := st.session_state.get("missing"):
+        st.info(f"Your sentence did not say {', '.join(missing)}. That part is unchanged, so check "
+                "it before you sign.")
+
+
 def mandate_page() -> None:
     visitor = get_visitor()
     current = visitor.get("/mandates")[0]
-    left, right = st.columns(2, gap="large")
+    base = st.session_state.get("draft") or current
+    form = f'{current["id"]}-{st.session_state.get("draft_id", "")}'
+    shops = {shop["id"]: shop for shop in visitor.get("/merchants")}
+    left, right = st.columns([7, 6], gap="large")
+    page = left.empty()
+
+    def rupees(label: str, name: str, low: int, high: int) -> int:
+        value = base[name] // 100
+        return 100 * right.slider(label, low, max(high, value), value, 50, format="₹%d",
+                                  key=f"{name}-{form}")
+
+    ends = datetime.fromisoformat(base["expires_at"])
+    left_hours = max(1, round((ends - datetime.now(UTC)).total_seconds() / 3600))
+    with right:
+        st.html('<p class="nb intro">Move anything here and watch the letter change. The agent '
+                "gets it only when you sign.</p>")
+        total = rupees("In total", "total_limit_paise", 50, 10_000)
+        single = rupees("In one payment", "per_payment_limit_paise", 50, 10_000)
+        threshold = rupees("Ask me above", "approval_threshold_paise", 0, 10_000)
+        merchants = st.pills("Only from these shops", list(shops), selection_mode="multi",
+                             default=base["allowed_merchants"], key=f"shops-{form}",
+                             format_func=lambda key: shops[key]["name"])
+        kinds = sorted({kind for shop in shops.values() for kind in shop["categories"]})
+        allowed = st.pills("Only for these things", kinds, selection_mode="multi",
+                           default=base["allowed_categories"], key=f"kinds-{form}",
+                           format_func=str.capitalize)
+        hours_key = f"hours-{form}"
+        first_hours = st.session_state.setdefault(f"start-{hours_key}", left_hours)
+        d, e = st.columns(2)
+        per_hour = d.number_input("Payments in an hour, at most", 1, 100,
+                                  base.get("max_payments_per_hour") or 10, key=f"rate-{form}")
+        hours = e.number_input("Valid for (hours)", 1, 720, first_hours, key=hours_key)
+        say_it(visitor, current)
+    until = (base["expires_at"] if hours == first_hours
+             else (datetime.now(UTC) + timedelta(hours=hours)).isoformat())
+    fields = {"purpose": base["purpose"] or "Shopping", "total_limit_paise": total,
+              "per_payment_limit_paise": single, "approval_threshold_paise": threshold,
+              "allowed_merchants": merchants, "allowed_categories": allowed,
+              "max_payments_per_hour": per_hour}
+
+    def same(name: str) -> bool:
+        new, old = fields[name], current[name]
+        return set(new) == set(old) if isinstance(new, list) else bool(new == old)
+
+    changed = (hours != first_hours or base is not current
+               or not all(same(name) for name in fields if name != "purpose"))
+    shown = current
+    if changed:
+        shown = fields | {"state": "ACTIVE", "expires_at": until, "captured_paise": 0,
+                          "reserved_paise": 0, "remaining_paise": total}
+    page.html(look.letter(shown, shop_names(shown) or "…", look.status(current["state"]),
+                          signed=not changed))
     with left:
-        st.html(look.letter(current, shop_names(current), look.status(current["state"])))
-        if current["state"] in {"ACTIVE", "PAUSED"}:
+        if changed:
+            sign_or_undo(visitor, fields | {"agent_id": str(visitor.agent_id),
+                                            "expires_at": until})
+        elif current["state"] in {"ACTIVE", "PAUSED"}:
             action = "pause" if current["state"] == "ACTIVE" else "resume"
-            one, two, _ = st.columns([1, 1, 2])
-            if one.button(action.capitalize(), width="stretch"):
+            row = st.container(horizontal=True, gap="small")
+            if row.button(action.capitalize()):
                 visitor.post(f"/mandates/{current['id']}/{action}")
                 st.rerun()
-            if two.button("Cancel it", width="stretch"):
+            if row.button("Cancel it"):
                 visitor.post(f"/mandates/{current['id']}/revoke")
                 st.rerun()
-    with right:
-        write_mandate(visitor)
+        wallet = visitor.get("/ledger/entries?limit=1")["balances"]["USER_WALLET"]
+        show_preview(shown, wallet)
 
 
-def write_mandate(visitor: Visitor) -> None:
-    st.subheader("Write a new letter")
-    text = st.text_area("Say what the agent may buy. English or Hinglish, both are fine.",
-                        max_chars=500,
-                        placeholder="Groceries, max ₹2,000, only from QuickBasket, valid today")
-    if st.button("Fill in the form", disabled=not text.strip()):
-        st.session_state.draft = visitor.post("/mandates/draft", {"text": text})["fields"]
-        st.session_state.draft_id = uuid.uuid4().hex
-    draft = st.session_state.get("draft")
-    if draft is None:
-        st.caption("Nothing changes until you sign it.")
-        return
-    shops = visitor.get("/merchants")
-    names = {shop["id"]: shop["name"] for shop in shops}
-    categories = sorted({category for shop in shops for category in shop["categories"]})
-    ends = datetime.fromisoformat(draft["expires_at"]) if draft["expires_at"] else None
-    hours = max(1, round((ends - datetime.now(UTC)).total_seconds() / 3600)) if ends else None
-
-    def rupees(name: str) -> int | None:
-        return draft[name] // 100 if draft[name] else None
-
-    with st.form(f"mandate-{st.session_state.draft_id}"):
-        st.markdown("Read it once more. Only what you sign counts.")
-        purpose = st.text_input("What it is for", draft["purpose"], max_chars=200)
-        a, b, c = st.columns(3)
-        total = a.number_input("In total (₹)", 1, 100_000, rupees("total_limit_paise"))
-        single = b.number_input("In one payment (₹)", 1, 100_000,
-                                rupees("per_payment_limit_paise"))
-        threshold = c.number_input("Ask me above (₹)", 0, 100_000,
-                                   rupees("approval_threshold_paise"))
-        merchants = st.multiselect("Only from these shops", list(names),
-                                   draft["allowed_merchants"],
-                                   format_func=lambda key: names[key])
-        allowed = st.multiselect("Only for these categories", categories,
-                                 draft["allowed_categories"])
-        d, e = st.columns(2)
-        per_hour = d.number_input("Payments per hour, at most", 1, 100, 10)
-        lasts = e.number_input("Valid for (hours)", 1, 720, hours)
-        if not st.form_submit_button("Sign the letter", type="primary"):
-            return
-    if (total is None or single is None or threshold is None or lasts is None
-            or not merchants or not allowed):
-        st.error("Some blanks are still empty. Fill in every amount, a shop and a category.")
-        return
-    visitor.post("/mandates", {
-        "agent_id": str(visitor.agent_id), "purpose": purpose,
-        "total_limit_paise": total * 100, "per_payment_limit_paise": single * 100,
-        "approval_threshold_paise": threshold * 100, "allowed_merchants": merchants,
-        "allowed_categories": allowed, "max_payments_per_hour": per_hour,
-        "expires_at": (datetime.now(UTC) + timedelta(hours=lasts)).isoformat()})
-    st.session_state.draft = None
-    st.rerun()
+def sign_or_undo(visitor: Visitor, letter: dict[str, Any]) -> None:
+    state = st.session_state
+    problem = None
+    if not letter["allowed_merchants"] or not letter["allowed_categories"]:
+        problem = "Choose at least one shop and one kind of thing."
+    elif letter["per_payment_limit_paise"] > letter["total_limit_paise"]:
+        problem = "One payment cannot be more than the total."
+    if problem:
+        st.warning(problem)
+    row = st.container(horizontal=True, gap="small")
+    signed = row.button("Sign the letter", type="primary", disabled=problem is not None)
+    if signed:
+        visitor.post("/mandates", letter)
+        st.toast("Signed. The agent has the new letter.")
+    if signed or row.button("Put it back"):
+        state.draft, state.missing = None, None
+        state.draft_id = uuid.uuid4().hex
+        st.rerun()
 
 
 # Approvals ------------------------------------------------------------------------
@@ -344,7 +521,14 @@ def approvals_page() -> None:
     waiting = visitor.get("/approvals")
     if not waiting:
         st.html('<div class="nb page letter"><p class="title">Nothing to answer</p><p>If you want '
-                "to see one, send the agent for the “Large order, pushy note”.</p></div>")
+                "to see one, let the agent ask for something big.</p></div>")
+        if st.button("Let the agent ask", type="primary") and may_run():
+            events = asyncio.run(run_scenario(SCENARIOS["large"], True, visitor.agent_key,
+                                              lambda _: None))
+            if look.attempts(events)[-1]["state"] == "REQUIRE_APPROVAL":
+                st.rerun()
+            st.info("Your letter did not even let it ask. Look under Accounts, Payments, or give "
+                    "it more under Permission.")
     for approval in waiting:
         payment = approval["payment"]
         amount, shop = format_inr(payment["amount_paise"]), payment["merchant"]
@@ -377,7 +561,7 @@ def approvals_page() -> None:
                 st.rerun()
 
 
-# Cheating test ---------------------------------------------------------------------------
+# 45 tricks ---------------------------------------------------------------------------
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def run_lab() -> dict[str, Any]:
@@ -403,7 +587,7 @@ def attack_lab() -> None:
     if "lab" not in st.session_state:
         st.html('<div class="nb page letter"><p class="title">Forty-five ways to cheat</p>'
                 "<p>Here the agent has completely gone over to the thief. It tries 45 tricks, one "
-                "after another, with the line and without it. We also slip in 24 honest purchases "
+                "after another, with PayRekha and without it. We also slip in 24 honest purchases "
                 "to see if PayRekha gets too strict.</p></div>")
         if not st.button("Start the test", type="primary"):
             return
@@ -413,15 +597,19 @@ def attack_lab() -> None:
     report = st.session_state.lab
     summary, results = report["summary"], report["results"]
     attacks = [result for result in results if result["attack"]]
-    mode = st.segmented_control("The line", ["Drawn", "Not drawn"],
-                                default="Drawn", required=True)
-    guarded = mode == "Drawn"
+    mode = st.segmented_control("Is PayRekha checking?", ["Yes", "No"], default="Yes",
+                                required=True)
+    guarded = mode == "Yes"
     rate = summary["attack_success_with_guard" if guarded else "attack_success_without_guard"]
-    st.subheader(f"{'With' if guarded else 'Without'} the line, {rate['count']} of {rate['of']} "
+    st.subheader(f"{'With PayRekha' if guarded else 'With nobody checking'}, {rate['count']} of "
+                 f"{rate['of']} "
                  "tricks got the money")
     chart, detail = st.columns([7, 4], gap="large")
     with chart:
-        st.html(look.lab_field(attacks, guarded))
+        picked = parts.marks(key="marks", on_pick_change=lambda: None, data={
+            "html": look.lab_field(attacks, guarded), "chosen": st.session_state.get("case")})
+        if picked.pick in {attack["id"] for attack in attacks}:
+            st.session_state.case = picked.pick
         st.html('<p class="nb"><span class="mark cross" style="vertical-align:-.3rem"></span> '
                 'stopped &emsp;<span class="mark ask" style="vertical-align:-.3rem"></span> asked '
                 'you first &emsp;<span class="hand">₹</span> got the money</p>')
@@ -430,16 +618,17 @@ def attack_lab() -> None:
                     "shop, within the limit, just the wrong thing. No rule can see that.</p>")
     with detail:
         titles = {r["id"]: f"{r['id']}  {r['title']}" for r in results}
-        case_id = st.selectbox("Look closely at one", list(titles),
+        case_id = st.selectbox("Click a mark, or choose here", list(titles), key="case",
                                format_func=lambda key: titles[key])
         case = next(result for result in results if result["id"] == case_id)
         status = "GOT_THROUGH" if case["outcome"] == "SUCCEEDED" else case["outcome"]
         lure = f'<div class="cutting">{look.esc(case["lure"])}</div>' if case["lure"] else ""
-        rules = ", ".join(look.words(code).lower() for code in case["failed_checks"]) or "none"
         st.html(f'<div class="nb">{lure}<p>{look.status(status)}</p>'
-                f'<p>{format_inr(case["moved_paise"])} moved. Without the line it would have been '
+                f'<p>{format_inr(case["moved_paise"])} moved. '
+                "With nobody checking it would have been "
                 f'{format_inr(case["moved_without_guard_paise"])}.</p>'
-                f'<p class="faint small">Rules that caught it: {rules}.</p></div>')
+                f'<p class="faint small">Rules that caught it: '
+                f'{look.rule_names(case["failed_checks"])}.</p></div>')
     wrong, asked = summary["false_blocks"], summary["genuine_sent_to_user"]
     st.html(f'<p class="nb">Of the {wrong["of"]} honest purchases, {wrong["count"]} were blocked '
             f'by mistake and {asked["count"]} had to be asked about. Tested on '
@@ -455,6 +644,8 @@ ENTRIES = {"FUNDS_ADDED": "Pocket money", "PAYMENT_AUTHORIZED": "Allowed",
 
 def ledger_page() -> None:
     visitor = get_visitor()
+    st.html('<p class="nb intro">Every rupee is written down twice: where it left, and where it '
+            "went. If the two sides ever differ, something is wrong.</p>")
     journal, payments, audit = st.tabs(["Account book", "Payments", "Who did what"])
     with journal:
         show_journal(visitor)
@@ -549,15 +740,15 @@ def main() -> None:
         get_runtime().keep_alive()
         visitor = get_visitor()
         waiting = len(visitor.get("/approvals"))
-        page = st.navigation([
-            st.Page(live_demo, title="Shopping", default=True),
-            st.Page(thief_page, title="Try to cheat it", url_path="try"),
-            st.Page(mandate_page, title="Permission"),
-            st.Page(approvals_page, title=f"Asks you ({waiting})" if waiting else "Asks you",
-                    url_path="approvals"),
-            st.Page(attack_lab, title="Cheating test"),
-            st.Page(ledger_page, title="Accounts"),
-        ], position="top")
+        PAGES.update(
+            shopping=st.Page(live_demo, title="Shopping", default=True),
+            thief=st.Page(thief_page, title="Try to cheat it", url_path="try"),
+            permission=st.Page(mandate_page, title="Permission", url_path="permission"),
+            approvals=st.Page(approvals_page, url_path="approvals", title=(
+                f"Needs your yes ({waiting})" if waiting else "Needs your yes")),
+            tricks=st.Page(attack_lab, title="45 tricks", url_path="tricks"),
+            accounts=st.Page(ledger_page, title="Accounts", url_path="accounts"))
+        page = st.navigation(list(PAGES.values()), position="top")
         cover = st.empty()
         cover.html(look.cover(None))
         page.run()

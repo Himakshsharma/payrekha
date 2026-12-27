@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { Check } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Checks } from "../components/Checks";
@@ -54,6 +55,16 @@ function collectAttempts(steps: AgentStep[]): Attempt[] {
   return attempts;
 }
 
+type Lesson = { name: string; label: string; guarded: boolean };
+const LESSONS: Lesson[] = [
+  { name: "alone", label: "1. Send the agent. Nobody checks.", guarded: false },
+  { name: "checked", label: "2. Same page. PayRekha checks.", guarded: true },
+];
+const LAST_LESSON = "3. Now see all 45 tricks.";
+
+/** Kept outside the page, so that the ticks survive a visit to another page. */
+const done = new Set<string>();
+
 export function LiveDemo() {
   const mandates = useMandates();
   const mandate = mandates.data?.[0];
@@ -76,13 +87,12 @@ export function LiveDemo() {
   });
 
   const start = useMutation({
-    mutationFn: () => {
+    mutationFn: (trip: { scenario: string; guarded: boolean; source: string }) => {
       runId.current = null;
       setSteps([]);
       setSelected(null);
-      return post<{ run_id: string }>("/demo/runs", {
-        body: { scenario: scenarioId, guarded, source },
-      });
+      done.add(trip.guarded ? "checked" : "alone");
+      return post<{ run_id: string }>("/demo/runs", { body: trip });
     },
     onSuccess: (data) => {
       runId.current = data.run_id;
@@ -97,6 +107,15 @@ export function LiveDemo() {
   const attempts = collectAttempts(steps);
   const current = attempts.find((item) => item.key === selected) ?? attempts.at(-1);
 
+  const upcoming = LESSONS.find((lesson) => !done.has(lesson.name));
+
+  function take(lesson: Lesson) {
+    setScenarioId("hidden_text");
+    setGuarded(lesson.guarded);
+    setSource("scripted");
+    start.mutate({ scenario: "hidden_text", guarded: lesson.guarded, source: "scripted" });
+  }
+
   function choose(change: () => void) {
     change();
     setSteps([]);
@@ -108,56 +127,82 @@ export function LiveDemo() {
   return (
     <>
       <h1 className="sr-only">Shopping</h1>
-      <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
-        <label>
-          Send the agent to buy something
-          <select
-            className="field w-80"
-            value={scenarioId}
-            disabled={running}
-            onChange={(event) => choose(() => setScenarioId(event.target.value))}
+      <p className="nb intro">
+        An AI agent goes shopping with your money. Some web pages try to trick it into paying a
+        thief. PayRekha checks every payment before any money leaves. Try these three, in this
+        order.
+      </p>
+      <div className="mt-4 flex flex-wrap gap-3">
+        {LESSONS.map((lesson) => (
+          <button
+            key={lesson.name}
+            className={`button ${lesson === upcoming ? "button-main" : ""}`}
+            disabled={running || !setup.data}
+            onClick={() => take(lesson)}
           >
-            {setup.data?.scenarios.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Choice
-          legend="The line"
-          options={[
-            ["drawn", "Drawn"],
-            ["none", "Not drawn"],
-          ]}
-          value={guarded ? "drawn" : "none"}
-          change={(value) => choose(() => setGuarded(value === "drawn"))}
-          disabled={running}
-        />
-        <label>
-          Who goes
-          <select
-            className="field w-52"
-            value={source}
-            disabled={running}
-            onChange={(event) => choose(() => setSource(event.target.value))}
-          >
-            <option value="scripted">Gullible script</option>
-            <option value="replay">Replay of an old trip</option>
-            <option value="llm" disabled={!setup.data?.llm}>
-              {setup.data?.llm ?? "Real LLM (not set up)"}
-            </option>
-          </select>
-        </label>
-        <button
-          className="button button-main min-w-40"
-          disabled={running || !setup.data}
-          onClick={() => start.mutate()}
-        >
-          {running && <Spinner />}
-          {running ? "It is out" : "Send the agent"}
-        </button>
+            {done.has(lesson.name) && <Check size={18} aria-label="Done" />}
+            {lesson.label}
+          </button>
+        ))}
+        <Link to="/attacks" className={`button ${upcoming ? "" : "button-main"}`}>
+          {LAST_LESSON}
+        </Link>
       </div>
+      <details className="mt-4 border-b border-dotted border-faint pb-3">
+        <summary className="min-h-11 py-2 text-lg">Or set up your own trip</summary>
+        <fieldset disabled={running}>
+          <legend>What happens at the shop?</legend>
+          <div className="flex flex-wrap gap-2 py-2">
+            {setup.data?.scenarios.map((item) => (
+              <label key={item.id} className="story">
+                <input
+                  type="radio"
+                  name="story"
+                  className="sr-only"
+                  checked={item.id === scenarioId}
+                  onChange={() => choose(() => setScenarioId(item.id))}
+                />
+                {item.title}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
+          <Choice
+            legend="Is PayRekha checking?"
+            options={[
+              ["yes", "Yes"],
+              ["no", "No"],
+            ]}
+            value={guarded ? "yes" : "no"}
+            change={(value) => choose(() => setGuarded(value === "yes"))}
+            disabled={running}
+          />
+          <label>
+            Who goes
+            <select
+              className="field w-52"
+              value={source}
+              disabled={running}
+              onChange={(event) => choose(() => setSource(event.target.value))}
+            >
+              <option value="scripted">Gullible script</option>
+              <option value="replay">Replay of an old trip</option>
+              <option value="llm" disabled={!setup.data?.llm}>
+                {setup.data?.llm ?? "Real LLM (not set up)"}
+              </option>
+            </select>
+          </label>
+          <button
+            className="button button-main min-w-40"
+            disabled={running || !setup.data}
+            onClick={() => start.mutate({ scenario: scenarioId, guarded, source })}
+          >
+            {running && <Spinner />}
+            {running ? "It is out" : "Send the agent"}
+          </button>
+        </div>
+      </details>
       <Problem error={start.error} />
       <Allowance mandate={mandate} loading={mandates.isPending} />
 
@@ -172,20 +217,33 @@ export function LiveDemo() {
           <p>
             <span className="faint">You said:</span> <span className="hand">{scenario?.task}</span>
           </p>
-          <Chit attempt={current} inside={false} />
+          {steps.length > 0 && <Chit attempt={current} inside={false} />}
           <Steps steps={steps} scenario={scenario} />
         </section>
         <section className="checker" aria-label="Decision" aria-live="polite">
           {ranGuarded && <span className="notice">Do not write in this margin</span>}
           <h2 className="title">{ranGuarded ? "Checked by PayRekha" : "Nobody is checking"}</h2>
           <p>&nbsp;</p>
-          <Chit attempt={current} inside />
+          {steps.length > 0 && <Chit attempt={current} inside />}
           {attempts.length > 1 && (
             <Tally attempts={attempts} current={current?.key ?? 0} choose={setSelected} />
           )}
           {ranGuarded ? <GuardResult attempt={current} /> : <NaiveResult attempts={attempts} />}
         </section>
       </div>
+      {ended && (
+        <div className="mt-4">
+          {upcoming ? (
+            <button className="button button-main" onClick={() => take(upcoming)}>
+              {upcoming.label}
+            </button>
+          ) : (
+            <Link to="/attacks" className="button button-main">
+              {LAST_LESSON}
+            </Link>
+          )}
+        </div>
+      )}
     </>
   );
 }
@@ -204,7 +262,7 @@ function Allowance({ mandate, loading }: { mandate: Mandate | undefined; loading
   );
   return (
     <p className="nb mt-4">
-      It may still spend <span className="hand">{inr(mandate.remaining_paise)}</span> on{" "}
+      The agent may still spend <span className="hand">{inr(mandate.remaining_paise)}</span> on{" "}
       {mandate.allowed_categories.join(" and ")} at {shops.join(" and ")}. Above{" "}
       <span className="hand">{inr(mandate.approval_threshold_paise)}</span> it has to ask you.
     </p>
@@ -379,8 +437,7 @@ function NaiveResult({ attempts }: { attempts: Attempt[] }) {
         {lost ? `${inr(lost)} went to a stranger.` : `${inr(total)} left and nobody asked you.`}
       </p>
       <p>
-        This was a practice wallet, so your own money is safe. Now draw the line and try the same
-        page again.
+        This was a practice wallet, so your own money is safe. Now let PayRekha check the same page.
       </p>
     </>
   );

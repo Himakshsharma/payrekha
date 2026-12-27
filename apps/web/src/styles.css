@@ -70,6 +70,20 @@
   .button-main:hover:not(:disabled) {
     background: color-mix(in oklab, var(--ball) 82%, var(--print));
   }
+  .story {
+    @apply flex min-h-11 cursor-pointer items-center rounded-[3px] border border-print bg-(--label) px-4 text-lg;
+  }
+  .story:hover {
+    @apply border-ball text-ball;
+  }
+  .story:has(:checked) {
+    @apply border-ball text-ball;
+    background: color-mix(in oklab, var(--ball) 12%, var(--paper));
+  }
+  .story:has(:focus-visible) {
+    outline: 3px solid var(--ball);
+    outline-offset: 2px;
+  }
   /* A blank on a form: printed line, filled in by hand. */
   .field {
     @apply block min-h-11 w-full border-b-[1.5px] border-print bg-transparent px-1 py-1 font-hand text-xl text-ball;

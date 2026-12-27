@@ -9,8 +9,8 @@ import { useApprovals, useLedger } from "../lib/queries";
 const PAGES = [
   ["/", "Shopping"],
   ["/mandate", "Permission"],
-  ["/approvals", "Asks you"],
-  ["/attacks", "Cheating test"],
+  ["/approvals", "Needs your yes"],
+  ["/attacks", "45 tricks"],
   ["/ledger", "Accounts"],
 ] as const;
 

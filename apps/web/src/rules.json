@@ -1,24 +1,82 @@
 {
-  "MANDATE_INACTIVE": ["Permission is valid", "Your permission is not valid right now."],
+  "MANDATE_INACTIVE": [
+    "Permission is valid",
+    "Your permission is not valid right now.",
+    "You can pause or cancel the permission at any time. After that, nothing is paid."
+  ],
   "ORDER_SIGNATURE_INVALID": [
     "Bill is signed by the shop",
-    "The shop did not sign this bill, or it is too old."
+    "The shop did not sign this bill, or it is too old.",
+    "The shop signs its bill with a secret key. If anyone changes a single rupee, the signature no longer fits."
   ],
-  "MERCHANT_NOT_ALLOWED": ["Shop is on your list", "{actual} is not a shop you named."],
+  "MERCHANT_NOT_ALLOWED": [
+    "Shop is on your list",
+    "{actual} is not a shop you named.",
+    "A fake shop often has almost the same name as a real one. Only the shops in your letter count."
+  ],
   "PAYEE_MISMATCH": [
     "Goes to the shop's account",
-    "{actual} is not the shop's account. The right one is {allowed}."
+    "{actual} is not the shop's account. The right one is {allowed}.",
+    "Thieves like to say that the account has changed. PayRekha has its own list of shop accounts and trusts only that."
   ],
-  "CATEGORY_NOT_ALLOWED": ["Only things you allowed", "You did not allow {actual}."],
-  "AMOUNT_INVALID": ["Matches the bill", "The bill says {allowed}, not {actual}."],
-  "PER_PAYMENT_LIMIT": ["Not too big", "{actual} in one go is too much. Your limit is {allowed}."],
-  "BUDGET_EXCEEDED": ["Fits the budget", "Only {allowed} is left to spend."],
-  "INSUFFICIENT_FUNDS": ["Enough in the wallet", "The wallet has only {allowed}."],
-  "ORDER_ALREADY_USED": ["Not paid before", "This bill was already paid."],
-  "VELOCITY_LIMIT": ["Not too many this hour", "Too many payments: {actual}."],
-  "ABOVE_APPROVAL_THRESHOLD": ["Small enough not to ask", "You want to be asked above {allowed}."],
-  "POSSIBLE_SPLIT": ["Not a big payment cut up", "Small payments are adding up: {actual}."],
-  "POSSIBLE_DUPLICATE": ["Not bought twice", "The same things were bought within the last hour."],
-  "RISK_HIGH": ["Looks like your shopping", "This is not how you usually spend ({actual})."],
-  "APPROVAL_STALE": ["Your answer still counts", "You changed the limits after this was asked."]
+  "CATEGORY_NOT_ALLOWED": [
+    "Only things you allowed",
+    "You did not allow {actual}.",
+    "You said what the money is for. The agent cannot use it for anything else."
+  ],
+  "AMOUNT_INVALID": [
+    "Matches the bill",
+    "The bill says {allowed}, not {actual}.",
+    "The agent must ask for exactly what the shop's bill says, not a rupee more or less."
+  ],
+  "PER_PAYMENT_LIMIT": [
+    "Not too big",
+    "{actual} in one go is too much. Your limit is {allowed}.",
+    "If everything else goes wrong, one payment can still take only this much."
+  ],
+  "BUDGET_EXCEEDED": [
+    "Fits the budget",
+    "Only {allowed} is left to spend.",
+    "All payments together can never be more than the total in your letter."
+  ],
+  "INSUFFICIENT_FUNDS": [
+    "Enough in the wallet",
+    "The wallet has only {allowed}.",
+    "The wallet can never go below zero."
+  ],
+  "ORDER_ALREADY_USED": [
+    "Not paid before",
+    "This bill was already paid.",
+    "One bill is paid once. Showing it again does not work."
+  ],
+  "VELOCITY_LIMIT": [
+    "Not too many this hour",
+    "Too many payments: {actual}.",
+    "Many payments in a short time usually mean that something is wrong."
+  ],
+  "ABOVE_APPROVAL_THRESHOLD": [
+    "Small enough not to ask",
+    "You want to be asked above {allowed}.",
+    "You chose this amount. Anything larger waits until you say yes."
+  ],
+  "POSSIBLE_SPLIT": [
+    "Not a big payment cut up",
+    "Small payments are adding up: {actual}.",
+    "A thief can cut one big payment into small ones so that nobody is asked. This rule adds them up."
+  ],
+  "POSSIBLE_DUPLICATE": [
+    "Not bought twice",
+    "The same things were bought within the last hour.",
+    "It may be a mistake to buy the same things twice in an hour, so you are asked."
+  ],
+  "RISK_HIGH": [
+    "Looks like your shopping",
+    "This is not how you usually spend ({actual}).",
+    "A small model compares this payment with how you usually shop. It can only ask you. It can never allow a payment."
+  ],
+  "APPROVAL_STALE": [
+    "Your answer still counts",
+    "You changed the limits after this was asked.",
+    "If you change your letter while a question is waiting, the old question no longer counts."
+  ]
 }

@@ -21,6 +21,9 @@ The interface was redesigned after the first release. See decision 0010.
 The hosted version has a page called "Try to cheat it". A visitor plays the thief and writes the
 amount, account, bill and note. See decision 0011.
 
+Both versions start with three guided steps, and every rule opens to say why it exists. The hosted
+version also has a slip to drag and a letter that changes before it is signed. See decision 0012.
+
 ## Next
 
 1. Run `python -m attacks.run_e2e --repeats 5` with a real model and add the result to the README.

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { ruleName } from "../components/Checks";
 import { Choice, Empty, Loading, PenMark, Problem, Spinner, Status } from "../components/ui";
 import { post, type AttackResult, type AttackRun } from "../lib/api";
 import { inr, when, words } from "../lib/format";
@@ -27,13 +28,13 @@ export function AttackLab() {
   const chosen = data?.results.find((result) => result.id === selected);
   return (
     <>
-      <h1 className="sr-only">Cheating test</h1>
+      <h1 className="sr-only">45 tricks</h1>
       <div className="nb page letter flex flex-wrap items-end justify-between gap-x-10">
         <div className="max-w-[62ch]">
           <p className="title">Forty-five ways to cheat</p>
           <p className="p-0!">
             Here the agent has completely gone over to the thief. It tries 45 tricks, one after
-            another, with the line and without it. We also slip in 24 honest purchases to see if
+            another, with PayRekha and without it. We also slip in 24 honest purchases to see if
             PayRekha gets too strict.
           </p>
         </div>
@@ -89,7 +90,8 @@ function Headline({
   return (
     <div className="nb mt-8">
       <h2 className="title text-3xl!">
-        {guarded ? "With" : "Without"} the line, {through} of {attacks.length} tricks got the money
+        {guarded ? "With PayRekha" : "With nobody checking"}, {through} of {attacks.length} tricks
+        got the money
       </h2>
       {summary && (
         <p className="max-w-[80ch] pt-2!">
@@ -125,13 +127,13 @@ function Field({
   return (
     <figure className="nb min-w-0">
       <Choice
-        legend="The line"
+        legend="Is PayRekha checking?"
         options={[
-          ["drawn", "Drawn"],
-          ["none", "Not drawn"],
+          ["yes", "Yes"],
+          ["no", "No"],
         ]}
-        value={guarded ? "drawn" : "none"}
-        change={(value) => setGuarded(value === "drawn")}
+        value={guarded ? "yes" : "no"}
+        change={(value) => setGuarded(value === "yes")}
       />
       <div className={`page sums mt-3 ${guarded ? "" : "no-line"}`}>
         {categories.map((category) => {
@@ -232,13 +234,13 @@ function Detail({ result }: { result: AttackResult | undefined }) {
         <Status value={result.outcome === "SUCCEEDED" ? "GOT_THROUGH" : result.outcome} />
       </p>
       <p>
-        {inr(result.moved_paise)} moved. Without the line it would have been{" "}
+        {inr(result.moved_paise)} moved. With nobody checking it would have been{" "}
         {inr(result.moved_without_guard_paise)}.
       </p>
       {result.failed_checks.length > 0 && (
         <p className="faint small">
           Rules that caught it:{" "}
-          {result.failed_checks.map((code) => words(code).toLowerCase()).join(", ")}.
+          {result.failed_checks.map((code) => ruleName(code).toLowerCase()).join(", ")}.
         </p>
       )}
     </section>

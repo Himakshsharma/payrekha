@@ -12,7 +12,7 @@ export function Approvals() {
   const [answer, setAnswer] = useState<string | null>(null);
   return (
     <>
-      <h1 className="sr-only">Asks you</h1>
+      <h1 className="sr-only">Needs your yes</h1>
       <p role="status" className="mb-4 font-semibold empty:hidden">
         {answer}
       </p>

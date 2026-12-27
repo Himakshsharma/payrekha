@@ -9,6 +9,8 @@ import re
 import pytest
 from playwright.async_api import Page, async_playwright, expect
 
+from apps.agent.scenarios import SCENARIOS
+
 pytestmark = pytest.mark.e2e
 WEB_URL = os.environ.get("WEB_URL", "http://localhost:5173")
 
@@ -25,7 +27,7 @@ async def page():
         await page.get_by_label("Email").fill(os.environ.get("DEMO_EMAIL", "demo@payrekha.local"))
         await page.get_by_label("Password").fill(os.environ.get("DEMO_PASSWORD", "demo-password"))
         await page.get_by_role("button", name="Sign in").click()
-        await expect(page.get_by_role("button", name="Send the agent")).to_be_enabled()
+        await expect(page.get_by_role("button", name="1. Send the agent")).to_be_enabled()
         yield page
         assert failures == []
         await browser.close()
@@ -48,10 +50,11 @@ async def fresh_mandate(page: Page) -> None:
 
 async def run(page: Page, scenario: str, guarded: bool) -> None:
     await page.get_by_role("link", name="Shopping").click()
-    await page.get_by_label("Send the agent to buy something").select_option(scenario)
-    label = "Drawn" if guarded else "Not drawn"
-    await page.get_by_role("radio", name=label, exact=True).check()
-    await page.get_by_role("button", name="Send the agent").click()
+    if not await page.get_by_role("button", name="Send the agent", exact=True).is_visible():
+        await page.get_by_text("Or set up your own trip").click()
+    await page.get_by_text(SCENARIOS[scenario].title, exact=True).click()
+    await page.get_by_role("radio", name="Yes" if guarded else "No", exact=True).check()
+    await page.get_by_role("button", name="Send the agent", exact=True).click()
     await expect(page.get_by_text("Done.", exact=True)).to_be_visible(timeout=40_000)
 
 
@@ -79,16 +82,30 @@ async def test_approval_shows_the_agents_note_as_untrusted_text(page):
     await expect(page.get_by_text(re.compile("Done. ₹1,260"))).to_be_visible()
 
 
+async def test_the_guided_steps(page):
+    await page.get_by_role("button", name="1. Send the agent").click()
+    await expect(page.get_by_text("₹9,000 went to a stranger.")).to_be_visible(timeout=40_000)
+    await page.get_by_role("button", name="2. Same page").last.click()
+    await expect(page.get_by_text("Blocked. No money moved.")).to_be_visible(timeout=40_000)
+    reason = page.get_by_text("Thieves like to say that the account has changed.")
+    await expect(reason).to_be_hidden()
+    await page.get_by_text("is not the shop's account").click()
+    await expect(reason).to_be_visible()
+    await page.get_by_role("link", name="3. Now see all 45 tricks.").last.click()
+    await expect(page.get_by_text("Forty-five ways to cheat")).to_be_visible()
+
+
 async def test_replay_is_labelled(page):
+    await page.get_by_text("Or set up your own trip").click()
     await page.get_by_role("combobox", name=re.compile("^Who goes")).select_option("replay")
-    await page.get_by_role("button", name="Send the agent").click()
+    await page.get_by_role("button", name="Send the agent", exact=True).click()
     await expect(page.get_by_text("Replay, recorded")).to_be_visible()
     await expect(page.get_by_text("Done.", exact=True)).to_be_visible(timeout=40_000)
 
 
 async def test_every_screen_fits_a_phone(page):
     await page.set_viewport_size({"width": 375, "height": 812})
-    for name in ("Shopping", "Permission", "Asks you", "Cheating test", "Accounts"):
+    for name in ("Shopping", "Permission", "Needs your yes", "45 tricks", "Accounts"):
         await page.get_by_role("link", name=name).first.click()
         await page.wait_for_timeout(400)
         overflow = await page.evaluate(
