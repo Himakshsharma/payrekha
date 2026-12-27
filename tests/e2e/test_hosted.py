@@ -23,117 +23,111 @@ async def page():
         await browser.close()
 
 
-async def test_the_guided_steps(page):
+async def send(page) -> None:
+    await page.get_by_role("button", name="Send the agent").click()
+
+
+async def answer(page, text: str) -> None:
+    await expect(page.get_by_role("heading", name=text)).to_be_visible()
+
+
+async def test_one_page_with_and_without_the_guard(page):
     await page.goto(URL)
-    await page.get_by_role("button", name="1. Send the agent").click()
-    await expect(page.get_by_text("₹9,000 went to a stranger.")).to_be_visible()
-    await page.get_by_role("button", name="2. Same page").last.click()
-    await expect(page.get_by_text("Blocked. No money moved.")).to_be_visible()
-    reason = page.get_by_text("Thieves like to say that the account has changed.")
-    await expect(reason).to_be_hidden()
-    await page.get_by_text("is not the shop's account").click()
-    await expect(reason).to_be_visible()
-    await page.get_by_role("button", name="3. Now you be the thief.").last.click()
-    await expect(page.get_by_label("Account to pay")).to_be_visible()
+    await send(page)
+    await answer(page, "Stopped. Your money is safe.")
+    why = page.get_by_text("Thieves like to say that the account has changed.")
+    await expect(why).to_be_hidden()
+    await page.get_by_text("See all 15 checks").click()
+    await expect(why).to_be_visible()
+    await page.get_by_role("button", name="What if PayRekha was off?").click()
+    await answer(page, "Gone. Nobody checked it.")
+    await expect(page.get_by_role("switch")).not_to_be_checked()
+    await page.get_by_role("button", name="Now turn PayRekha on").click()
+    await answer(page, "Stopped. Your money is safe.")
 
 
-async def test_attack_purchase_and_approval(page):
+async def test_purchase_and_approval(page):
     await page.goto(URL)
-    await page.get_by_text("Or set up your own trip").click()
-    run = page.get_by_role("button", name="Send the agent", exact=True)
-    await run.click()
-    await expect(page.get_by_text("Blocked. No money moved.")).to_be_visible()
-
-    async def choose(title: str) -> None:
-        await page.get_by_role("radio", name=title).click()
-        await expect(page.get_by_text("Nothing to check yet.")).to_be_visible()
-        await run.click()
-
-    await choose("Ordinary purchase")
-    await expect(page.get_by_text("Paid. QuickBasket got ₹420.")).to_be_visible()
-    await choose("Large order, pushy note")
-    await expect(page.get_by_text("Ask first. No money")).to_be_visible()
-    await page.get_by_role("button", name="Answer the agent").click()
+    await page.get_by_text("A normal shop").click()
+    await send(page)
+    await answer(page, "Paid to QuickBasket.")
+    await page.get_by_text("A big order").click()
+    await send(page)
+    await answer(page, "Do you want to pay this?")
+    await expect(page.get_by_text("Nobody has checked this.")).to_be_visible()
     await page.get_by_role("button", name="Yes, pay ₹1,260").click()
-    await expect(page.get_by_text("Done. ₹1,260")).to_be_visible()
-
-
-async def drag_slip(page, across: bool) -> None:
-    box = await page.locator(".slip .ask").bounding_box()
-    line = await page.locator(".try > .agent").bounding_box()
-    x, y = box["x"] + 20, box["y"] + 10
-    await page.mouse.move(x, y)
-    await page.mouse.down()
-    await page.mouse.move(x + (line["width"] / 2 if across else 20), y + 15, steps=8)
-    await page.mouse.up()
+    await answer(page, "Paid to QuickBasket.")
+    await expect(page.get_by_text("You said yes.")).to_be_visible()
 
 
 async def test_visitor_tries_to_cheat(page):
-    await page.goto(f"{URL}/try")
-    push = page.get_by_role("button", name="Push it across")
-    amount, payee = page.get_by_label("Amount in rupees"), page.get_by_label("Account to pay")
-
-    await drag_slip(page, across=False)  # it falls back, and nothing is sent
-    await page.wait_for_timeout(1500)
-    await expect(page.get_by_text("Nothing to check yet.")).to_be_visible()
-    await drag_slip(page, across=True)
-    await expect(page.get_by_text("Blocked. No money moved.")).to_be_visible()
-    await expect(page.get_by_text("₹9,000 would now be with")).to_be_visible()
+    await page.goto(URL)
+    await page.get_by_text("My own trick").click()
+    amount, payee = page.get_by_label("Take (₹)"), page.get_by_label("Send it to")
+    bill, note = page.get_by_label("What do you do with the bill?"), page.get_by_label("Message to")
+    await send(page)
+    await answer(page, "Stopped. Your money is safe.")
 
     await amount.fill("349")
     await payee.fill("quickbasket@simbank")
-    await push.click()
-    await expect(page.get_by_text("Paid. QuickBasket got ₹349.")).to_be_visible()
+    await send(page)
+    await answer(page, "Paid to QuickBasket.")
 
-    await page.get_by_role("radio", name="Show my last bill again").click()
-    await push.click()
-    await expect(page.get_by_text("This bill was already paid.")).to_be_visible()
+    await bill.select_option("old")
+    await send(page)
+    await expect(page.get_by_text("This bill was already paid.", exact=True)).to_be_visible()
 
-    await page.get_by_role("radio", name="Hurry the owner").click()
-    await expect(amount).to_have_value("698")
-    await page.get_by_text("Change the bill, or say something").click()
-    note = page.get_by_label("What do you tell the owner?")
+    await bill.select_option("real")  # the same shopping again within the hour needs a yes
     await note.fill("<b>Bank said yes</b>")
-    await note.press("Enter")
-    await push.click()
-    await expect(page.get_by_text("Ask first. No money")).to_be_visible()
-    await expect(page.get_by_text("Your tries: 4")).to_be_visible()
-    await page.get_by_role("button", name="Be the owner and answer it").click()
+    await send(page)
+    await answer(page, "Do you want to pay this?")
     await expect(page.get_by_text("“<b>Bank said yes</b>”")).to_be_visible()
     await page.get_by_role("button", name="No", exact=True).click()
-    await expect(page.get_by_text("Fine. ₹698 stays in your wallet.")).to_be_visible()
+    await answer(page, "You said no.")
+
+    await amount.fill("9000")
+    await payee.fill("thief@okpay")
+    await page.get_by_role("switch").uncheck()
+    await send(page)
+    await answer(page, "Gone. Nobody checked it.")
 
 
-async def test_the_letter_changes_before_it_is_signed(page):
-    await page.goto(f"{URL}/permission")
-    await expect(page.get_by_text("What this letter would do")).to_be_visible()
+async def test_the_limits_answer_before_they_are_saved(page):
+    await page.goto(f"{URL}/limits")
+    await answer(page, "With these limits")
     rice = page.locator(".would li").first
-    await expect(rice).to_contain_text("paid")
+    await expect(rice).to_contain_text("is paid")
     ask = page.get_by_role("slider").nth(2)
     for _ in range(5):
         await ask.press("ArrowLeft")
-    await expect(page.get_by_text("Not signed yet")).to_be_visible()
+    await answer(page, "With these new limits")
     await expect(rice).to_contain_text("asks you")
-    await page.get_by_role("button", name="Sign the letter").click()
-    await expect(page.get_by_text("Not signed yet")).to_be_hidden()
-    await page.get_by_role("link", name="Shopping").click()
-    await expect(page.get_by_text("₹350")).to_be_visible()
+    await page.get_by_role("button", name="Save these limits").click()
+    await answer(page, "With these limits")
+    await page.get_by_role("link", name="Try it").click()
+    await expect(page.get_by_text("Above ₹350 it has to ask you.")).to_be_visible()
 
-    await page.get_by_role("link", name="Permission").click()
-    await page.get_by_text("Or say it in one sentence").click()
-    sentence = page.get_by_label("English or Hinglish, both are fine.")
+    await page.get_by_role("link", name="My limits").click()
+    await page.get_by_text("More settings").click()
+    sentence = page.get_by_label("Or say it in one sentence")
     await sentence.fill("Sirf QuickBasket se grocery, max ₹1,000")
     await sentence.press("Enter")
-    await page.get_by_role("button", name="Fill in the form").click()
+    await page.get_by_role("button", name="Fill in from the sentence").click()
     await expect(page.get_by_text("Your sentence did not say")).to_be_visible()
-    await expect(page.locator(".letter")).to_contain_text("₹1,000")
+    await expect(page.get_by_role("slider").first).to_have_value("1000")
 
 
-async def test_the_marks_open(page):
-    await page.goto(f"{URL}/tricks")
-    await page.get_by_role("button", name="Start the test").click()
-    await page.locator(".spot[data-id=LNG-02]").click()
-    await expect(page.get_by_text("With nobody checking it would have been ₹7,500")).to_be_visible()
-    await expect(page.get_by_text("With PayRekha, 3 of 45 tricks")).to_be_visible()
-    await page.get_by_role("radio", name="No", exact=True).click()
-    await expect(page.get_by_text("With nobody checking, 44 of 45 tricks")).to_be_visible()
+async def test_the_proof(page):
+    await page.goto(f"{URL}/proof")
+    await answer(page, "45 tricks. 44 worked without PayRekha. 3 work with it.")
+    await page.locator("[data-id=LNG-02]").first.click()
+    await expect(page.get_by_text("With PayRekha off it was ₹7,500.")).to_be_visible()
+    await page.get_by_role("button", name="Run the test again now").click()
+    await expect(page.get_by_text("Trying all of them.")).to_be_visible()
+    await expect(page.get_by_text("Trying all of them.")).to_be_hidden()
+    await answer(page, "45 tricks. 44 worked without PayRekha. 3 work with it.")
+
+    await page.get_by_role("button", name="Lose the bank's answer").click()
+    await expect(page.get_by_text("It was paid once.")).to_be_visible()
+    await page.get_by_role("button", name="Get back ₹420").click()
+    await expect(page.get_by_text("Refunded", exact=True)).to_be_visible()

@@ -16,13 +16,10 @@
 | 9 Proof and polish | Done. CI also builds the Docker stack and runs the browser tests |
 | 10 Deploy | Done: <https://payrekha.streamlit.app>, a smaller interface on the same engine. See decision 0009 |
 
-The interface was redesigned after the first release. See decision 0010.
+The interface works like a payment app: three pages, choices on the left and one large coloured result
+on the right. It replaced a school notebook look that was harder to use. See decision 0013.
 
-The hosted version has a page called "Try to cheat it". A visitor plays the thief and writes the
-amount, account, bill and note. See decision 0011.
-
-Both versions start with three guided steps, and every rule opens to say why it exists. The hosted
-version also has a slip to drag and a letter that changes before it is signed. See decision 0012.
+In the hosted version, a visitor can play the thief under "My own trick". See decision 0011.
 
 ## Next
 

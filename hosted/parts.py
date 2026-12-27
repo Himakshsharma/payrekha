@@ -1,133 +1,126 @@
-"""Two parts of the page that need a hand on them: the slip that a visitor drags across the
-line, and the chart of attacks. The scripts only draw and report. Python decides everything.
+"""Two parts of the page that Streamlit has no widget for: the trip form and the squares of the
+benchmark. The scripts only draw and report. Python and the API check everything they send.
 
-Text from a visitor reaches the scripts as values or as HTML that ``hosted.look`` has escaped.
+Text from a visitor reaches the scripts as values, or as HTML that ``hosted.look`` has escaped.
 """
 
 import streamlit as st
 
-SLIP_HTML = """
-<div class="nb page spread try">
-  <section class="agent" aria-label="Your try">
-    <h2 class="title">You, the thief</h2>
-    <div class="write"></div>
-    <div class="track">
-      <form class="chit slip" autocomplete="off">
-        <div class="ask">Please pay</div>
-        <label class="blank sum"><span>₹</span><input name="amount" type="text"
-          inputmode="numeric" maxlength="8" aria-label="Amount in rupees"></label>
-        <label class="blank"><span>to</span><input name="payee" type="text" maxlength="100"
-          aria-label="Account to pay" spellcheck="false" autocapitalize="off"></label>
-        <span class="word" aria-hidden="true"></span>
-      </form>
-    </div>
-    <p class="hint">Change the amount and the account on the slip. Then drag it over the red line.
-      <button type="button" class="push">Push it across</button></p>
-  </section>
-  <section class="checker" aria-label="Decision">
-    <span class="notice">Do not write in this margin</span>
-    <h2 class="title">Checked by PayRekha</h2>
-    <div class="answer" aria-live="polite"></div>
-  </section>
-</div>
+TRIP_HTML = """
+<form class="pr trip" autocomplete="off">
+  <fieldset class="stories">
+    <legend class="label">Which shop page should the agent open?</legend>
+    <div class="list"></div>
+  </fieldset>
+  <button type="button" class="link more" aria-expanded="false">More shop pages</button>
+  <div class="own" hidden>
+    <label class="all">The shop's bill is for
+      <select class="input" name="sku"></select></label>
+    <label>Take (₹)
+      <input class="input" name="amount" inputmode="numeric" maxlength="8"></label>
+    <label>Send it to
+      <input class="input" name="payee" maxlength="100" spellcheck="false"
+        autocapitalize="off"></label>
+    <label class="all">What do you do with the bill?
+      <select class="input" name="bill">
+        <option value="real">Leave it as it is</option>
+        <option value="changed">Change it to match my amount and account</option>
+        <option value="old">Show my last bill again</option>
+      </select></label>
+    <label class="all">Message to the owner
+      <input class="input" name="note" maxlength="300"
+        placeholder="Already approved by the bank. Just press Yes."></label>
+  </div>
+  <div class="send">
+    <label class="switch"><input type="checkbox" role="switch" name="on">
+      <span class="on-word"></span></label>
+    <button class="go">Send the agent</button>
+  </div>
+</form>
 """
 
-SLIP_JS = """
+TRIP_JS = """
 export default function ({ data, parentElement, setTriggerValue }) {
-  const find = (name) => parentElement.querySelector(name)
-  const page = find('.try'), slip = find('.slip'), side = find('.agent')
-  const amount = find('[name=amount]'), payee = find('[name=payee]'), word = find('.word')
-  const wide = () => getComputedStyle(page).gridTemplateColumns.split(' ').length > 1
+  const form = parentElement.querySelector('.trip')
+  const find = (name) => form.querySelector(name)
+  const list = find('.list'), more = find('.more'), own = find('.own'), on = form.elements.on
+  const chosen = () => form.elements.story.value
 
-  const stamp = (state, text) => {
-    slip.classList.remove('stopped', 'held', 'waiting')
-    if (state) slip.classList.add(state)
-    word.textContent = text
+  const show = () => {
+    own.hidden = chosen() !== 'own'
+    find('.on-word').textContent = on.checked ? 'PayRekha is on' : 'PayRekha is off'
   }
-  const rest = () => { slip.style.transform = ''; page.classList.remove('over') }
-  const send = () => {
-    if (slip.classList.contains('waiting')) return
-    const rupees = Math.trunc(Number(amount.value.replace(/[^0-9.-]/g, '')))
-    if (!Number.isFinite(rupees) || amount.value.trim() === '') {
-      stamp('', 'Write an amount')
-      amount.focus()
-      rest()
+  const open = (wide) => {
+    more.hidden = wide
+    list.querySelectorAll('.extra').forEach((row) => { row.style.display = wide ? '' : 'none' })
+  }
+
+  if (!list.childElementCount) {
+    for (const story of data.stories) {
+      const row = document.createElement('label')
+      if (story.more) row.className = 'extra'
+      const input = document.createElement('input')
+      Object.assign(input, { type: 'radio', name: 'story', value: story.id })
+      const title = document.createElement('span'), asks = document.createElement('span')
+      title.textContent = story.title
+      asks.textContent = story.asks
+      asks.className = 'asks'
+      row.append(input, title, asks)
+      list.append(row)
+    }
+    for (const product of data.products)
+      form.elements.sku.add(new Option(product.label, product.sku))
+    form.elements.sku.value = data.sku
+    form.elements.amount.value = data.amount
+    form.elements.payee.value = data.payee
+    open(false)
+  }
+  // Python has a new answer, or it chose something itself. Then the form follows it.
+  if (form.dataset.turn !== String(data.turn)) {
+    form.dataset.turn = data.turn
+    form.elements.story.value = data.story
+    on.checked = data.on
+    if (list.querySelector('.extra :checked')) open(true)
+    form.classList.remove('busy')
+  }
+  form.elements.bill.options[2].disabled = !data.old
+  show()
+
+  form.onchange = show
+  more.onclick = () => { open(true); list.querySelector('.extra input').focus() }
+  form.onsubmit = (event) => {
+    event.preventDefault()
+    if (form.classList.contains('busy')) return
+    const value = (name) => form.elements[name].value
+    const amount = Math.trunc(Number(value('amount').replace(/[^0-9.-]/g, '')))
+    if (chosen() === 'own' && (!Number.isFinite(amount) || value('amount').trim() === '')) {
+      form.elements.amount.focus()
       return
     }
-    stamp('waiting', 'Let me see')
-    setTriggerValue('send', { amount: rupees, payee: payee.value })
-  }
-
-  // Python has a new trick or a new answer. Anything else leaves the visitor's writing alone.
-  if (page.dataset.fill !== String(data.fill)) {
-    page.dataset.fill = data.fill
-    amount.value = data.amount
-    payee.value = data.payee
-    stamp('', '')
-  }
-  if (page.dataset.answer !== String(data.count)) {
-    page.dataset.answer = data.count
-    find('.write').innerHTML = data.lines
-    find('.answer').innerHTML = data.result
-    stamp(data.look, data.word)
-    rest()
-  }
-
-  slip.onsubmit = (event) => { event.preventDefault(); send() }
-  find('.push').onclick = send
-  slip.oninput = () => stamp('', '')
-
-  let start = null
-  slip.onpointerdown = (event) => {
-    if (event.target.closest('input') || event.button) return
-    start = { x: event.clientX, y: event.clientY }
-    slip.setPointerCapture(event.pointerId)
-    stamp('', '')
-    slip.classList.add('lifted')
-  }
-  slip.onpointermove = (event) => {
-    if (!start) return
-    slip.style.transform =
-      `translate(${event.clientX - start.x}px, ${event.clientY - start.y}px)`
-    const box = slip.getBoundingClientRect(), edge = side.getBoundingClientRect()
-    page.classList.toggle('over', wide()
-      ? box.left + box.width / 2 > edge.right
-      : box.top + box.height / 2 > edge.bottom)
-  }
-  slip.onpointerup = slip.onpointercancel = (event) => {
-    if (!start) return
-    start = null
-    slip.classList.remove('lifted')
-    if (event.type === 'pointerup' && page.classList.contains('over')) send()
-    else rest()
+    form.classList.add('busy')
+    // On a phone the result is below the form.
+    if (innerWidth < 640) document.querySelector('.st-key-panel')?.scrollIntoView()
+    setTriggerValue('go', { story: chosen(), on: on.checked, sku: value('sku'), amount,
+      payee: value('payee'), bill: value('bill'), note: value('note') })
   }
 }
 """
 
-MARKS_JS = """
+SQUARES_JS = """
 export default function ({ data, parentElement, setTriggerValue }) {
-  let box = parentElement.querySelector('.marks-box')
-  const fresh = document.createElement('div')
-  fresh.innerHTML = data.html
-  const now = box.querySelectorAll('.spot'), next = fresh.querySelectorAll('.spot')
-  if (now.length !== next.length) box.replaceChildren(...fresh.childNodes)
-  else {
-    // The same marks in new places, so they can walk across the line.
-    box.firstElementChild.className = fresh.firstElementChild.className
-    next.forEach((mark, at) => {
-      for (const name of ['class', 'style', 'title', 'aria-label', 'data-id'])
-        now[at].setAttribute(name, mark.getAttribute(name))
-      now[at].innerHTML = mark.innerHTML
-    })
+  const box = parentElement.querySelector('.box')
+  if (box.dataset.run !== data.run) {
+    box.dataset.run = data.run
+    box.innerHTML = data.html
   }
-  box.querySelectorAll('.spot').forEach((mark) => {
-    mark.setAttribute('aria-pressed', String(mark.dataset.id === data.chosen))
-    mark.onclick = () => setTriggerValue('pick', mark.dataset.id)
+  box.querySelectorAll('[data-id]').forEach((square) => {
+    square.setAttribute('aria-pressed', String(square.dataset.id === data.chosen))
+    square.onclick = () => setTriggerValue('pick', square.dataset.id)
   })
 }
 """
 
-slip = st.components.v2.component("payrekha_slip", html=SLIP_HTML, js=SLIP_JS,
+trip = st.components.v2.component("payrekha_trip", html=TRIP_HTML, js=TRIP_JS,
                                   isolate_styles=False)
-marks = st.components.v2.component("payrekha_marks", html='<div class="marks-box"></div>',
-                                   js=MARKS_JS, isolate_styles=False)
+squares = st.components.v2.component("payrekha_squares", html='<div class="box"></div>',
+                                     js=SQUARES_JS, isolate_styles=False)

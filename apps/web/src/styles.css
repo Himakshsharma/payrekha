@@ -1,9 +1,8 @@
 @import "tailwindcss";
-@import "@fontsource/kalam/400.css";
-@import "@fontsource/kalam/700.css";
-@import "@fontsource/tiro-devanagari-hindi/400.css";
-@import "@fontsource/tiro-devanagari-hindi/400-italic.css";
-@import "./notebook.css" layer(components);
+@import "@fontsource/mukta/400.css";
+@import "@fontsource/mukta/600.css";
+@import "@fontsource/mukta/800.css";
+@import "./payrekha.css" layer(components);
 
 :root {
   color-scheme: light;
@@ -14,31 +13,24 @@
 
 @theme inline {
   --color-paper: var(--paper);
-  --color-cutting: var(--cutting);
-  --color-print: var(--print);
-  --color-faint: var(--faint);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
   --color-rule: var(--rule);
-  --color-ball: var(--ball);
-  --color-red: var(--red);
-  --color-kraft: var(--kraft);
+  --color-wash: var(--wash);
+  --color-blue: var(--blue);
   --font-sans: var(--text);
-  --font-hand: var(--hand);
 }
 
 @layer base {
   body {
-    @apply bg-paper font-sans text-print antialiased;
-    font-size: 1.0625rem;
-    line-height: 1.6;
-    accent-color: var(--ball);
-    caret-color: var(--ball);
-  }
-  ::selection {
-    background: var(--marker);
-    color: var(--marker-ink);
+    @apply bg-paper font-sans text-ink antialiased;
+    font-size: 1.125rem;
+    line-height: 1.5;
+    accent-color: var(--blue);
+    caret-color: var(--blue);
   }
   :focus-visible {
-    outline: 3px solid var(--ball);
+    outline: 3px solid var(--blue);
     outline-offset: 2px;
   }
   button:not(:disabled),
@@ -46,58 +38,54 @@
     cursor: pointer;
   }
   th {
-    font-weight: 400;
+    font-weight: 600;
     text-align: left;
   }
 }
 
 @layer components {
   .heading {
-    @apply font-hand text-[1.6rem] leading-tight font-bold text-ball;
+    @apply text-[1.6rem] leading-tight font-extrabold;
   }
   .button {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-[3px] border-[1.5px] border-print bg-paper px-5 text-lg whitespace-nowrap;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-soft bg-transparent px-5 font-semibold whitespace-nowrap;
   }
   .button:hover:not(:disabled) {
-    background: color-mix(in oklab, var(--print) 8%, var(--paper));
+    background: color-mix(in oklab, currentColor 9%, transparent);
   }
   .button:disabled {
     @apply cursor-not-allowed opacity-50;
   }
   .button-main {
-    @apply border-ball bg-ball text-paper;
+    border-color: var(--blue);
+    background: var(--blue);
+    color: var(--on-blue);
   }
   .button-main:hover:not(:disabled) {
-    background: color-mix(in oklab, var(--ball) 82%, var(--print));
+    background: color-mix(in oklab, var(--blue) 86%, #000);
   }
-  .story {
-    @apply flex min-h-11 cursor-pointer items-center rounded-[3px] border border-print bg-(--label) px-4 text-lg;
+  .panel .button {
+    border: 2px solid var(--on);
   }
-  .story:hover {
-    @apply border-ball text-ball;
+  .panel .button-main {
+    background: var(--on);
+    color: var(--ask);
   }
-  .story:has(:checked) {
-    @apply border-ball text-ball;
-    background: color-mix(in oklab, var(--ball) 12%, var(--paper));
+  .panel .button-main:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--on) 85%, var(--ask));
   }
-  .story:has(:focus-visible) {
-    outline: 3px solid var(--ball);
+  /* One of several shops or kinds of things. */
+  .pick {
+    @apply inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-rule px-4;
+  }
+  .pick:has(:checked) {
+    border-color: var(--blue);
+    background: color-mix(in oklab, var(--blue) 12%, var(--paper));
+    color: var(--blue);
+  }
+  .pick:has(:focus-visible) {
+    outline: 3px solid var(--blue);
     outline-offset: 2px;
-  }
-  /* A blank on a form: printed line, filled in by hand. */
-  .field {
-    @apply block min-h-11 w-full border-b-[1.5px] border-print bg-transparent px-1 py-1 font-hand text-xl text-ball;
-  }
-  .field option {
-    background: var(--paper);
-    color: var(--print);
-  }
-  textarea.field {
-    @apply border-0 px-1 py-0;
-    background-attachment: local;
-    background-image: linear-gradient(transparent calc(2rem - 1px), var(--rule) 0);
-    background-size: 100% 2rem;
-    line-height: 2rem;
   }
 }
 

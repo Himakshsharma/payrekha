@@ -1,0 +1,535 @@
+/*
+ * The look of PayRekha. The React app imports this file and the Streamlit page reads it.
+ *
+ * The page works like a payment app: choices on the left, one large result on the right.
+ * The colour of the result is the answer. Blue waits, red stopped a payment, amber asks,
+ * green paid, and near-black means that the money is gone. Words always say the same thing.
+ */
+:root {
+  --paper: #ffffff;
+  --ink: #14213a;
+  --soft: #55607a;
+  --rule: #d5dbe6;
+  --wash: #f3f6fb;
+  --blue: #1a56c4;
+  --on-blue: #ffffff;
+  --stop: #c4262e;
+  --ask: #f5b81f;
+  --paid: #137a43;
+  --gone: #14213a;
+  --panel-blue: #1a56c4;
+  --text: "Mukta", system-ui, sans-serif;
+  --m-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 12.5 9.5 18 20 6.5' fill='none' stroke='%23000' stroke-width='3.2'/%3E%3C/svg%3E");
+  --m-cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5 19 19M19 5 5 19' fill='none' stroke='%23000' stroke-width='3.2'/%3E%3C/svg%3E");
+  --m-ask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 8.5a5 5 0 1 1 7.5 4.3C12.8 13.8 12 14.6 12 16.2M12 19v3' fill='none' stroke='%23000' stroke-width='3'/%3E%3C/svg%3E");
+}
+[data-theme="dark"] {
+  --paper: #111a2c;
+  --ink: #eaf0fa;
+  --soft: #aab6cc;
+  --rule: #33415d;
+  --wash: #1a2640;
+  --blue: #8ab4ff;
+  --on-blue: #0d1626;
+  --gone: #000000;
+}
+
+.pr {
+  color: var(--ink);
+  font-family: var(--text);
+  font-size: 1.125rem;
+  line-height: 1.5;
+}
+.pr p,
+.pr ul,
+.pr h1,
+.pr h2 {
+  margin: 0;
+  padding: 0;
+}
+.pr p,
+.pr ul,
+.pr li,
+.panel p,
+.panel ul,
+.panel ul li {
+  font-size: inherit;
+}
+.pr ul,
+.pr.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pr.rows li {
+  font-size: inherit;
+  margin: 0;
+}
+.pr a {
+  color: var(--blue);
+  text-underline-offset: 0.25rem;
+}
+.pr li {
+  margin: 0;
+}
+.pr .wrap,
+.panel .wrap {
+  overflow-wrap: anywhere;
+}
+.pr .soft {
+  color: var(--soft);
+}
+.pr .headline {
+  color: var(--ink);
+  font-size: clamp(2rem, 3.4vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.pr .lead {
+  max-width: 34rem;
+  padding-top: 0.6rem;
+}
+.pr .label {
+  font-weight: 600;
+}
+
+/* The left side: a list of shop pages, one of them chosen. */
+.trip {
+  display: grid;
+  gap: 1.25rem;
+}
+.stories {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+.stories legend {
+  padding: 0;
+}
+.stories label {
+  align-items: center;
+  border-bottom: 1px solid var(--rule);
+  cursor: pointer;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  min-height: 3.1rem;
+}
+.stories label:hover {
+  background: var(--wash);
+}
+.stories label:has(:checked) {
+  border-bottom: 2px solid var(--blue);
+  color: var(--blue);
+  font-weight: 600;
+}
+.stories label:has(:focus-visible) {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+.stories input {
+  opacity: 0;
+  position: absolute;
+}
+.stories .asks {
+  white-space: nowrap;
+}
+.stories label:not(:has(:checked)) .asks {
+  color: var(--soft);
+}
+.link {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  min-height: 2.75rem;
+  padding: 0;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.3rem;
+}
+.own {
+  background: var(--wash);
+  border-radius: 8px;
+  display: grid;
+  gap: 0.9rem 1rem;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  padding: 1rem;
+}
+.own[hidden] {
+  display: none;
+}
+.own label {
+  display: block;
+  min-width: 0;
+}
+.own .all {
+  grid-column: 1 / -1;
+}
+.pr .input {
+  background: var(--paper);
+  border: 1px solid var(--soft);
+  border-radius: 6px;
+  color: var(--ink);
+  display: block;
+  font: inherit;
+  height: 2.75rem;
+  padding: 0 0.6rem;
+  width: 100%;
+}
+.pr textarea.input {
+  height: auto;
+  min-height: 5rem;
+  padding-block: 0.5rem;
+}
+.send {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+  justify-content: space-between;
+}
+.switch {
+  align-items: center;
+  cursor: pointer;
+  display: inline-flex;
+  gap: 0.8rem;
+  min-height: 2.75rem;
+}
+.switch input {
+  appearance: none;
+  background: var(--soft);
+  border-radius: 1.1rem;
+  cursor: pointer;
+  flex: none;
+  height: 2.1rem;
+  margin: 0;
+  position: relative;
+  transition: background 0.15s;
+  width: 3.8rem;
+}
+.switch input::after {
+  background: #fff;
+  border-radius: 50%;
+  content: "";
+  height: 1.6rem;
+  left: 0.25rem;
+  position: absolute;
+  top: 0.25rem;
+  transition: translate 0.15s;
+  width: 1.6rem;
+}
+.switch input:checked {
+  background: var(--paid);
+}
+.switch input:checked::after {
+  translate: 1.7rem 0;
+}
+.pr .go {
+  background: var(--blue);
+  border: 0;
+  border-radius: 8px;
+  color: var(--on-blue);
+  cursor: pointer;
+  font: 600 1.25rem/1 var(--text);
+  min-height: 3.25rem;
+  padding: 0 2rem;
+}
+.pr .go:hover {
+  background: color-mix(in oklab, var(--blue) 86%, #000);
+}
+.trip.busy {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* The right side: one result. */
+.panel {
+  --on: #ffffff;
+  background: var(--panel-blue);
+  color: var(--on);
+  font-family: var(--text);
+  font-size: 1.1875rem;
+  line-height: 1.5;
+}
+.panel.stopped {
+  background: var(--stop);
+}
+.panel.paid {
+  background: var(--paid);
+}
+.panel.gone {
+  background: var(--gone);
+}
+.panel.asks {
+  --on: #1f1602;
+  background: var(--ask);
+}
+.panel p,
+.panel ul,
+.panel h2 {
+  color: inherit;
+  margin: 0;
+  padding: 0;
+}
+.panel ul {
+  list-style: none;
+}
+.panel .amount {
+  font-size: clamp(3.25rem, 7.4vw, 5.75rem);
+  font-weight: 800;
+  line-height: 1;
+}
+.panel .to {
+  font-size: 1.35rem;
+  padding-top: 0.5rem;
+}
+.panel .answer {
+  font-size: clamp(1.9rem, 3.8vw, 2.9rem);
+  font-weight: 800;
+  line-height: 1.12;
+  padding-top: 1.4rem;
+  text-wrap: balance;
+}
+.panel .say {
+  max-width: 36rem;
+  padding-top: 0.9rem;
+}
+.panel .reasons {
+  border-top: 1px solid color-mix(in oklab, var(--on) 45%, transparent);
+  margin-top: 1.75rem;
+  padding-top: 1.1rem;
+}
+.mark {
+  background: currentColor;
+  display: inline-block;
+  flex: none;
+  height: 1.1rem;
+  mask: var(--m-tick) center / contain no-repeat;
+  width: 1.1rem;
+}
+.mark.cross {
+  mask-image: var(--m-cross);
+}
+.mark.ask {
+  mask-image: var(--m-ask);
+}
+.checks li {
+  align-items: baseline;
+  display: flex;
+  gap: 0.8rem;
+  padding: 0.3rem 0;
+}
+.checks .mark {
+  translate: 0 0.12rem;
+}
+.checks .why {
+  display: block;
+  font-size: 1.0625rem;
+  opacity: 0.86;
+}
+.panel details {
+  border-top: 1px solid color-mix(in oklab, var(--on) 45%, transparent);
+  margin-top: 1.1rem;
+}
+.panel summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 0.8rem 0;
+  text-decoration: underline;
+  text-underline-offset: 0.3rem;
+}
+.panel summary::-webkit-details-marker {
+  display: none;
+}
+.panel details + details {
+  margin-top: 0;
+}
+.panel summary:focus-visible,
+.panel button:focus-visible,
+.panel a:focus-visible {
+  outline: 3px solid var(--on);
+  outline-offset: 3px;
+}
+.panel .quote {
+  background: color-mix(in oklab, var(--on) 12%, transparent);
+  border-radius: 8px;
+  margin-top: 1.25rem;
+  padding: 0.8rem 1rem;
+}
+.panel .button-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-top: 1.5rem;
+}
+.panel .steps li {
+  padding: 0.25rem 0;
+}
+.source {
+  background: #fff;
+  border-radius: 6px;
+  color: #14213a;
+  font-size: 1rem;
+  margin: 0.4rem 0;
+  overflow-wrap: anywhere;
+  padding: 0.8rem 1rem;
+  white-space: pre-wrap;
+}
+.pr > .source {
+  background: var(--wash);
+  color: var(--ink);
+}
+.source mark {
+  background: #ffe45c;
+  color: #14213a;
+}
+.used {
+  background: color-mix(in oklab, var(--on, var(--ink)) 25%, transparent);
+  border-radius: 4px;
+  display: flex;
+  height: 0.6rem;
+  margin-top: 0.9rem;
+  overflow: hidden;
+}
+.used > span {
+  background: var(--on, var(--ink));
+}
+.used > .held {
+  opacity: 0.6;
+}
+
+/* A status is a mark and a word, never only a colour. */
+.status {
+  align-items: center;
+  display: inline-flex;
+  font-weight: 600;
+  gap: 0.45rem;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+.status.is-paid {
+  color: var(--paid);
+}
+.status.is-stop {
+  color: var(--stop);
+}
+[data-theme="dark"] .status.is-paid {
+  color: #6fd39a;
+}
+[data-theme="dark"] .status.is-stop {
+  color: #ff9a9f;
+}
+
+/* The proof: one square for each attack. */
+.squares {
+  display: grid;
+  gap: 0.35rem;
+  grid-template-columns: repeat(15, minmax(0, 2.6rem));
+  padding-top: 0.6rem;
+}
+.square {
+  align-items: center;
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 6px;
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  font: 800 1.05rem/1 var(--text);
+  justify-content: center;
+  min-width: 0;
+  padding: 0;
+}
+.square.stopped {
+  background: var(--stop);
+}
+.square.asks {
+  background: var(--ask);
+  color: #1f1602;
+}
+.square.gone {
+  background: var(--gone);
+}
+[data-theme="dark"] .square.gone {
+  outline: 1px solid var(--soft);
+}
+.square[aria-pressed="true"],
+.square:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+.square .mark {
+  height: 45%;
+  width: 45%;
+}
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.5rem;
+  padding-top: 1rem;
+}
+.key span {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.5rem;
+}
+.key .square {
+  cursor: default;
+  flex: none;
+  font-size: 0.8rem;
+  width: 1.5rem;
+}
+
+/* Rows of the accounts. */
+.rows > li,
+.rows > div {
+  align-items: baseline;
+  border-bottom: 1px solid var(--rule);
+  display: grid;
+  gap: 0.1rem 1rem;
+  grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+  padding: 0.6rem 0;
+}
+.rows .money {
+  font-weight: 600;
+}
+.rows .soft {
+  font-size: 1rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel .fresh {
+    animation: arrive 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes arrive {
+    from {
+      transform: translateY(1.2rem);
+    }
+  }
+}
+@media (width < 40rem) {
+  .own {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .squares {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+  }
+  .rows > li,
+  .rows > div {
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+  }
+  .rows > li > :nth-child(3),
+  .rows > div > :nth-child(3) {
+    grid-column: 2;
+  }
+  .send .go {
+    width: 100%;
+  }
+}
+.panel .status.status {
+  color: inherit;
+}

@@ -2,16 +2,13 @@ import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-quer
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { Shell } from "./components/Shell";
 import { Loading, Problem } from "./components/ui";
 import { ApiError, get, rememberCsrf, type User } from "./lib/api";
 import { EventsProvider } from "./lib/events";
-import { Approvals } from "./pages/Approvals";
-import { AttackLab } from "./pages/AttackLab";
-import { LedgerPage } from "./pages/Ledger";
-import { LiveDemo } from "./pages/LiveDemo";
+import { Limits } from "./pages/Limits";
 import { Login } from "./pages/Login";
-import { MandatePage } from "./pages/Mandate";
+import { Proof } from "./pages/Proof";
+import { TryIt } from "./pages/TryIt";
 import "./styles.css";
 
 const client = new QueryClient({
@@ -53,14 +50,10 @@ function App() {
     <EventsProvider>
       <BrowserRouter>
         <Routes>
-          <Route element={<Shell />}>
-            <Route index element={<LiveDemo />} />
-            <Route path="mandate" element={<MandatePage />} />
-            <Route path="approvals" element={<Approvals />} />
-            <Route path="attacks" element={<AttackLab />} />
-            <Route path="ledger" element={<LedgerPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
+          <Route index element={<TryIt />} />
+          <Route path="limits" element={<Limits />} />
+          <Route path="proof" element={<Proof />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
     </EventsProvider>

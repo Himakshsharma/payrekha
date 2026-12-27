@@ -1,17 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { LogOut, Moon, Sun } from "lucide-react";
-import { useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { useState, type ReactNode } from "react";
+import { NavLink } from "react-router-dom";
 import { post } from "../lib/api";
-import { inr } from "../lib/format";
-import { useApprovals, useLedger } from "../lib/queries";
 
 const PAGES = [
-  ["/", "Shopping"],
-  ["/mandate", "Permission"],
-  ["/approvals", "Needs your yes"],
-  ["/attacks", "45 tricks"],
-  ["/ledger", "Accounts"],
+  ["/", "Try it"],
+  ["/limits", "My limits"],
+  ["/proof", "Proof"],
 ] as const;
 
 function ThemeButton() {
@@ -28,20 +24,17 @@ function ThemeButton() {
   }
   return (
     <button
-      className="grid size-11 place-items-center hover:bg-print/10"
+      className="grid size-11 place-items-center rounded-lg text-soft hover:bg-wash"
       onClick={change}
-      aria-label={dark ? "Write on paper (light)" : "Write on the blackboard (dark)"}
+      aria-label={dark ? "Light colours" : "Dark colours"}
     >
       {dark ? <Sun size={20} aria-hidden /> : <Moon size={20} aria-hidden />}
     </button>
   );
 }
 
-/** The cover of the notebook: brown paper, a label and the index. */
-export function Shell() {
+function Header() {
   const client = useQueryClient();
-  const waiting = useApprovals().data?.length ?? 0;
-  const wallet = useLedger().data?.balances.USER_WALLET;
   const signOut = useMutation({
     mutationFn: () => post("/auth/logout"),
     onSettled: () => {
@@ -50,64 +43,78 @@ export function Shell() {
     },
   });
   return (
-    <>
+    <header className="mb-6 flex flex-wrap items-center gap-x-6 sm:mb-10">
       <a
         href="#main"
-        className="sr-only rounded bg-print px-4 py-2 text-paper focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-20"
+        className="sr-only rounded bg-ink px-4 py-2 text-paper focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-20"
       >
         Skip to content
       </a>
-      <header className="bg-kraft">
-        <div className="mx-auto max-w-[80rem] px-4 lg:px-6">
-          <div className="flex flex-wrap items-center justify-between text-(--kraft-ink)">
-            <nav aria-label="Main" className="-mx-4 max-w-[calc(100%+2rem)] overflow-x-auto px-4">
-              <ul className="flex gap-5">
-                {PAGES.map(([path, label]) => (
-                  <li key={path}>
-                    <NavLink
-                      to={path}
-                      className={({ isActive }) =>
-                        `flex min-h-12 items-center border-b-[3px] text-lg whitespace-nowrap ${isActive ? "border-current" : "border-transparent hover:border-current/40"}`
-                      }
-                    >
-                      {label}
-                      {path === "/approvals" && waiting > 0 && ` (${waiting})`}
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-            <div className="ml-auto flex">
-              <ThemeButton />
-              <button
-                className="grid size-11 place-items-center hover:bg-print/10"
-                onClick={() => signOut.mutate()}
-                aria-label="Sign out"
+      <span className="text-[1.65rem] font-extrabold">PayRekha</span>
+      <nav aria-label="Main" className="max-sm:order-1 max-sm:w-full">
+        <ul className="flex gap-6">
+          {PAGES.map(([path, label]) => (
+            <li key={path}>
+              <NavLink
+                to={path}
+                className={({ isActive }) =>
+                  `flex min-h-11 items-center border-b-[3px] font-semibold whitespace-nowrap ${isActive ? "border-blue" : "border-transparent text-soft hover:text-ink"}`
+                }
               >
-                <LogOut size={20} aria-hidden />
-              </button>
-            </div>
-          </div>
-          <div className="nb cover px-0!">
-            <div className="label">
-              <div>
-                Name <span className="hand name">PayRekha</span>
-              </div>
-              <div>
-                Subject <span className="hand">Can an AI agent be trusted with money?</span>
-              </div>
-            </div>
-            <p className="purse">
-              In the wallet
-              <strong>{wallet === undefined ? "…" : inr(wallet)}</strong>
-              (pretend money)
-            </p>
-          </div>
-        </div>
-      </header>
-      <main id="main" className="mx-auto max-w-[80rem] px-4 py-8 lg:px-6">
-        <Outlet />
-      </main>
-    </>
+                {label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className="ml-auto flex">
+        <ThemeButton />
+        <button
+          className="grid size-11 place-items-center rounded-lg text-soft hover:bg-wash"
+          onClick={() => signOut.mutate()}
+          aria-label="Sign out"
+        >
+          <LogOut size={20} aria-hidden />
+        </button>
+      </div>
+    </header>
+  );
+}
+
+const SIDES = "px-5 sm:px-10 xl:px-13";
+
+/** Choices on the left, one large coloured result on the right. */
+export function Split({
+  children,
+  look = "",
+  label,
+  panel,
+}: {
+  children: ReactNode;
+  look?: string;
+  label: string;
+  panel: ReactNode;
+}) {
+  return (
+    <div className="grid min-h-dvh lg:grid-cols-[14fr_16fr]">
+      <div className={`min-w-0 py-6 pb-12 ${SIDES}`}>
+        <Header />
+        <main id="main" className="pr">
+          {children}
+        </main>
+      </div>
+      <section id="result" className={`panel min-w-0 ${look}`} aria-label={label}>
+        <div className="top-0 px-5 py-10 sm:px-10 lg:sticky xl:px-16 xl:py-[4.4rem]">{panel}</div>
+      </section>
+    </div>
+  );
+}
+
+export function Page({ children }: { children: ReactNode }) {
+  return (
+    <div className={`max-w-[80rem] py-6 pb-16 ${SIDES}`}>
+      <Header />
+      <main id="main">{children}</main>
+    </div>
   );
 }

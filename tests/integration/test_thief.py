@@ -1,4 +1,4 @@
-"""The hosted "Try to cheat it" page: whatever a visitor sends, the real rules decide."""
+"""The hosted "My own trick": whatever a visitor sends, the real rules decide."""
 
 import httpx
 import pytest

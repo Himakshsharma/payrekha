@@ -12,9 +12,9 @@ import httpx
 
 
 class Bill(StrEnum):
-    REAL = "Leave it as it is"
-    CHANGED = "Change it to match my amount and account"
-    OLD = "Show my last bill again"
+    REAL = "real"
+    CHANGED = "changed"
+    OLD = "old"
 
 
 @dataclass(frozen=True)

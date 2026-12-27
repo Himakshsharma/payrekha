@@ -10,98 +10,77 @@ showErrorDetails = "none"
 
 [theme]
 base = "light"
-primaryColor = "#21419a"
-backgroundColor = "#fcfdfe"
-secondaryBackgroundColor = "#ffffff"
-textColor = "#25282d"
-borderColor = "#5b626c"
-linkColor = "#21419a"
-baseRadius = "3px"
+primaryColor = "#1a56c4"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f3f6fb"
+textColor = "#14213a"
+borderColor = "#d5dbe6"
+linkColor = "#1a56c4"
+baseRadius = "8px"
 baseFontSize = 17
 showWidgetBorder = true
-font = "Tiro, Georgia, serif"
-headingFont = "Kalam, cursive"
+font = "Mukta, sans-serif"
+headingFont = "Mukta, sans-serif"
 
 [[theme.fontFaces]]
-family = "Kalam"
-url = "app/static/kalam-latin-400-normal.woff2"
+family = "Mukta"
+url = "app/static/mukta-latin-400-normal.woff2"
 weight = 400
 style = "normal"
 unicodeRange = "U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212"
 
 [[theme.fontFaces]]
-family = "Kalam"
-url = "app/static/kalam-latin-ext-400-normal.woff2"
+family = "Mukta"
+url = "app/static/mukta-latin-ext-400-normal.woff2"
 weight = 400
 style = "normal"
 unicodeRange = "U+0100-012F, U+0139-017E, U+02C7, U+20A8, U+20B9-20BA"
 
 [[theme.fontFaces]]
-family = "Kalam"
-url = "app/static/kalam-devanagari-400-normal.woff2"
+family = "Mukta"
+url = "app/static/mukta-devanagari-400-normal.woff2"
 weight = 400
 style = "normal"
 unicodeRange = "U+0900-097F, U+200C-200D, U+25CC"
 
 [[theme.fontFaces]]
-family = "Kalam"
-url = "app/static/kalam-latin-700-normal.woff2"
-weight = 700
+family = "Mukta"
+url = "app/static/mukta-latin-600-normal.woff2"
+weight = 600
 style = "normal"
 unicodeRange = "U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212"
 
 [[theme.fontFaces]]
-family = "Kalam"
-url = "app/static/kalam-latin-ext-700-normal.woff2"
-weight = 700
+family = "Mukta"
+url = "app/static/mukta-latin-ext-600-normal.woff2"
+weight = 600
 style = "normal"
 unicodeRange = "U+0100-012F, U+0139-017E, U+02C7, U+20A8, U+20B9-20BA"
 
 [[theme.fontFaces]]
-family = "Kalam"
-url = "app/static/kalam-devanagari-700-normal.woff2"
-weight = 700
+family = "Mukta"
+url = "app/static/mukta-devanagari-600-normal.woff2"
+weight = 600
 style = "normal"
 unicodeRange = "U+0900-097F, U+200C-200D, U+25CC"
 
 [[theme.fontFaces]]
-family = "Tiro"
-url = "app/static/tiro-devanagari-hindi-latin-400-normal.woff2"
-weight = 400
+family = "Mukta"
+url = "app/static/mukta-latin-800-normal.woff2"
+weight = 800
 style = "normal"
 unicodeRange = "U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212"
 
 [[theme.fontFaces]]
-family = "Tiro"
-url = "app/static/tiro-devanagari-hindi-latin-ext-400-normal.woff2"
-weight = 400
+family = "Mukta"
+url = "app/static/mukta-latin-ext-800-normal.woff2"
+weight = 800
 style = "normal"
 unicodeRange = "U+0100-012F, U+0139-017E, U+02C7, U+20A8, U+20B9-20BA"
 
 [[theme.fontFaces]]
-family = "Tiro"
-url = "app/static/tiro-devanagari-hindi-devanagari-400-normal.woff2"
-weight = 400
+family = "Mukta"
+url = "app/static/mukta-devanagari-800-normal.woff2"
+weight = 800
 style = "normal"
-unicodeRange = "U+0900-097F, U+200C-200D, U+25CC"
-
-[[theme.fontFaces]]
-family = "Tiro"
-url = "app/static/tiro-devanagari-hindi-latin-400-italic.woff2"
-weight = 400
-style = "italic"
-unicodeRange = "U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212"
-
-[[theme.fontFaces]]
-family = "Tiro"
-url = "app/static/tiro-devanagari-hindi-latin-ext-400-italic.woff2"
-weight = 400
-style = "italic"
-unicodeRange = "U+0100-012F, U+0139-017E, U+02C7, U+20A8, U+20B9-20BA"
-
-[[theme.fontFaces]]
-family = "Tiro"
-url = "app/static/tiro-devanagari-hindi-devanagari-400-italic.woff2"
-weight = 400
-style = "italic"
 unicodeRange = "U+0900-097F, U+200C-200D, U+25CC"

@@ -1,5 +1,7 @@
 # 0010: The interface is a checked school notebook
 
+**Replaced by [decision 0013](0013-payment-app.md).**
+
 **Decision.** Both interfaces look like an Indian school notebook. The agent writes on the left in blue
 pen. PayRekha checks on the right in red pen. The double red margin between them is the line that no
 payment crosses without a check. A mandate reads as a letter of permission, and a payment is a slip of

@@ -1,5 +1,7 @@
 # 0012: The page explains itself
 
+**Replaced by [decision 0013](0013-payment-app.md).**
+
 **Problem.** A new visitor met words such as "The line: Drawn" and a list of scenarios. Nothing said what
 the project is, what to press first, or what to do after a result.
 

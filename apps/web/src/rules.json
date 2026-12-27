@@ -12,7 +12,7 @@
   "MERCHANT_NOT_ALLOWED": [
     "Shop is on your list",
     "{actual} is not a shop you named.",
-    "A fake shop often has almost the same name as a real one. Only the shops in your letter count."
+    "A fake shop often has almost the same name as a real one. Only the shops in your limits count."
   ],
   "PAYEE_MISMATCH": [
     "Goes to the shop's account",
@@ -37,7 +37,7 @@
   "BUDGET_EXCEEDED": [
     "Fits the budget",
     "Only {allowed} is left to spend.",
-    "All payments together can never be more than the total in your letter."
+    "All payments together can never be more than the total in your limits."
   ],
   "INSUFFICIENT_FUNDS": [
     "Enough in the wallet",
@@ -77,6 +77,6 @@
   "APPROVAL_STALE": [
     "Your answer still counts",
     "You changed the limits after this was asked.",
-    "If you change your letter while a question is waiting, the old question no longer counts."
+    "If you change your limits while a question is waiting, the old question no longer counts."
   ]
 }

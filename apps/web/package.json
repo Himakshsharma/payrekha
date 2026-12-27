@@ -12,8 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@fontsource/kalam": "6.0.0",
-    "@fontsource/tiro-devanagari-hindi": "6.0.0",
+    "@fontsource/mukta": "^6.0.0",
     "@tanstack/react-query": "5.108.10",
     "lucide-react": "1.96.0",
     "react": "19.3.1",

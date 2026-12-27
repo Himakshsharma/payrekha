@@ -124,6 +124,9 @@ export interface Scenario {
   task: string;
   is_attack: boolean;
   lure: string;
+  /** What the page makes the agent pay, ready to show. */
+  asks: string;
+  more: boolean;
 }
 export interface Reconciliation {
   id: string;

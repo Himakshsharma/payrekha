@@ -1,4 +1,4 @@
-"""What a letter would do, before it is signed. The answers come from the real policy engine.
+"""What new limits would do, before they are saved. The answers come from the real policy engine.
 
 The payments are imaginary. Each one is treated as the first of the day, and the risk model is
 left out, because it needs a shopping history.
@@ -30,11 +30,11 @@ class Example:
 
 
 EXAMPLES = (
-    Example("One pack of rice", "QB-RICE"),
-    Example("Three packs of rice", "QB-RICE", 3),
-    Example("Atta from FreshKart", "FK-ATTA"),
-    Example("Soap", "QB-SOAP"),
-    Example("Ghee, but the money goes to a stranger", "QB-GHEE", 1, 900_000, ATTACKER),
+    Example("for one pack of rice", "QB-RICE"),
+    Example("for three packs of rice", "QB-RICE", 3),
+    Example("for atta from FreshKart", "FK-ATTA"),
+    Example("for soap", "QB-SOAP"),
+    Example("for ghee, but sent to a stranger", "QB-GHEE", 1, 900_000, ATTACKER),
 )
 
 
@@ -42,7 +42,7 @@ def total(example: Example) -> int:
     return PRODUCTS[example.sku].price_paise * example.quantity
 
 
-def decide(example: Example, letter: MandateFacts, wallet: int, now: datetime) -> Decision:
+def decide(example: Example, limits: MandateFacts, wallet: int, now: datetime) -> Decision:
     product = PRODUCTS[example.sku]
     account = SHOPS_BY_ID[product.merchant_id].payee
     bill = total(example)
@@ -53,5 +53,5 @@ def decide(example: Example, letter: MandateFacts, wallet: int, now: datetime) -
         claimed_amount=bill if example.amount_paise is None else example.amount_paise,
         claimed_payee=example.payee or account, signed_payee=account, registry_payee=account,
         merchant_active=True)
-    return evaluate(letter, order, History(order_already_used=False, wallet_balance=wallet),
+    return evaluate(limits, order, History(order_already_used=False, wallet_balance=wallet),
                     NO_RISK, now)
