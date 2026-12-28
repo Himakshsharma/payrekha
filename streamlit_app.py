@@ -17,6 +17,10 @@ from typing import Any
 import httpx
 import streamlit as st
 
+from fresh import forget_old_code
+
+VERSION = forget_old_code()  # before the imports below, see fresh.py
+
 from apps.agent.loop import run_agent
 from apps.agent.providers import ScriptedAgent
 from apps.agent.scenarios import SCENARIOS
@@ -43,8 +47,13 @@ st.html(look.CSS)
 
 
 @st.cache_resource(show_spinner="Opening the shops and the bank. Give it about 20 seconds.")
-def get_runtime() -> Runtime:
+def services(version: str) -> Runtime:
     return start()
+
+
+def get_runtime() -> Runtime:
+    """New code gets new services. The old ones are stopped first."""
+    return services(VERSION)
 
 
 def get_visitor() -> Visitor:
@@ -475,7 +484,7 @@ def run_lab() -> dict[str, Any]:
 
 
 @st.cache_data
-def saved_lab() -> dict[str, Any]:
+def saved_lab(version: str) -> dict[str, Any]:
     """The last measured run, as it is committed in the repository."""
     return json.loads(SAVED_TEST.read_text(encoding="utf-8"))
 
@@ -484,7 +493,7 @@ def proof_page() -> None:
     visitor, state = get_visitor(), st.session_state
     with st.container(key="page"):
         navigation("proof")
-        report = state.get("lab") or saved_lab()
+        report = state.get("lab") or saved_lab(VERSION)
         summary, results = report["summary"], report["results"]
         attacks = [result for result in results if result["attack"]]
         off, on = (summary[f"attack_success_{name}_guard"]["count"] for name in ("without", "with"))
@@ -651,6 +660,9 @@ def show_audit(visitor: Visitor) -> None:
 # Page frame -------------------------------------------------------------------------
 
 def main() -> None:
+    if st.session_state.setdefault("version", VERSION) != VERSION:
+        st.session_state.clear()  # its account was in the old services
+        st.session_state.version = VERSION
     try:
         get_runtime().keep_alive()
         PAGES.update(

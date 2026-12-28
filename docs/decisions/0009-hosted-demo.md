@@ -13,3 +13,7 @@ agent key, wallet and mandate. Secrets are new on every start, and the services 
 **Cost.** The first visit after a pause takes about half a minute. Data is lost when the container
 restarts, which also resets the demo. All services share one process space, so the network separation
 of Docker Compose does not exist here. Bank-file comparison and replays are only in the full version.
+
+**Updates.** Streamlit Cloud puts new files over the old ones and keeps Python running. If nobody has the
+page open at that moment, the new page meets old modules in memory. `fresh.py` compares the files with what
+is loaded, loads changed code again and starts the services again.

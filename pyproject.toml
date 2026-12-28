@@ -57,6 +57,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Header", "fastapi.Query"]
 "core/**" = ["S101"]
 "attacks/*" = ["S101", "ASYNC240"]
 "hosted/*" = ["S101"]
+"streamlit_app.py" = ["E402"]
 "apps/**" = ["S101", "S105", "S108"]
 "core/ledger/service.py" = ["E501"]
 
