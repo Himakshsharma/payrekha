@@ -14,6 +14,8 @@ The heading of the box gives the answer in words and in a colour: red is stopped
 paid. Below it stand the five checks that people ask about, and every other check that failed. All 15
 open with one click.
 
+The hosted version later got a fifth page, *Try it*. See [decision 0015](0015-test-the-guard.md).
+
 **How.** `apps/web/src/payrekha.css` and `apps/web/src/rules.json` are the only copies of the look and the
 wording of the rules. The React app imports them and the Streamlit page reads them. The payment logic did
 not change.

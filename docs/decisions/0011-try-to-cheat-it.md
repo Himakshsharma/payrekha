@@ -1,5 +1,8 @@
 # 0011: Visitors can write their own attack
 
+**The page is now called "Try it". See [decision 0015](0015-test-the-guard.md). What follows about the
+request itself still holds.**
+
 **Decision.** The hosted demo lets the visitor be the thief, under "My own trick". They choose a real bill, may
 change it or show an old one, and write the amount, the account and the note to the owner.
 

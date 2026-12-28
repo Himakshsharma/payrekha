@@ -2,7 +2,8 @@
 
 **The line your AI agent can't cross.** *Rekha* means "line".
 
-**[Try the live demo](https://payrekha.streamlit.app)**, and pick *My own trick* to cheat it yourself.
+**[Try the live demo](https://payrekha.streamlit.app)**, and open *Try it* to write your own
+payment and see which checks it passes.
 No sign-in. If it was asleep, the first start takes about a minute.
 
 PayRekha sits between an AI shopping agent and the money. You set a mandate: how much, which shops,
@@ -43,8 +44,8 @@ docker compose run --rm setup python -m scripts.reset_demo
 <details>
 <summary>Run the hosted Streamlit version</summary>
 
-A smaller interface on the same engine. It also has a choice that the full version does not: *My own
-trick*, where a visitor writes the payment and the real rules answer. `packages.txt` and `requirements.txt` are for this version.
+A smaller interface on the same engine. It also has a page that the full version does not: *Try it*, where a
+visitor writes any payment and sees all 15 checks. `packages.txt` and `requirements.txt` are for this version.
 On Debian or Ubuntu, as a normal user (PostgreSQL refuses to run as root):
 
 ```bash

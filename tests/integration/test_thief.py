@@ -1,4 +1,4 @@
-"""The hosted "My own trick": whatever a visitor sends, the real rules decide."""
+"""The hosted "Try it" page: whatever a visitor sends, the real rules decide."""
 
 import httpx
 import pytest

@@ -181,17 +181,69 @@
   border-block: 1px solid var(--rule);
   padding-block: 0.65rem;
 }
-.own {
+.trip fieldset {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+.trip legend {
+  margin-bottom: 0.4rem;
+  padding: 0;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.chips button {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  min-height: 2.5rem;
+  padding: 0 0.8rem;
+}
+.chips button:hover {
+  background: var(--wash);
+}
+.chips button[aria-pressed="true"] {
+  background: var(--wash);
+  border-color: var(--blue);
+  box-shadow: inset 0 0 0 1px var(--blue);
+  color: var(--blue);
+}
+.pair {
   display: grid;
-  gap: 0.9rem 1rem;
-  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr) 6rem;
 }
-.own .all {
-  grid-column: 1 / -1;
+.pair.even {
+  grid-template-columns: 11rem minmax(0, 1fr);
 }
-.own[hidden],
-.kv[hidden] {
-  display: none;
+.trip small {
+  color: var(--paid-text);
+  margin-top: 0.2rem;
+}
+.trip small.off {
+  color: var(--stop-text);
+}
+.trip details label + label {
+  margin-top: 0.7rem;
+}
+.trip .tick {
+  align-items: center;
+  display: flex;
+  gap: 0.6rem;
+  min-height: 2.5rem;
+}
+.tick input {
+  accent-color: var(--blue);
+  height: 1.15rem;
+  margin: 0;
+  width: 1.15rem;
 }
 .trip .switch {
   align-items: center;
@@ -243,7 +295,7 @@
   background: color-mix(in oklab, var(--blue) 86%, #000);
 }
 .pr :is(.input, .go, a, button, summary):focus-visible,
-.switch input:focus-visible {
+:is(.switch, .tick) input:focus-visible {
   outline: 3px solid var(--tab);
   outline-offset: 2px;
 }
@@ -418,6 +470,58 @@
   top: 0;
 }
 
+/* Every rule of one test. The rows appear in the order in which the engine runs them. */
+.pr h3.title {
+  padding: 1rem 0 0.5rem;
+}
+.rule {
+  display: flex;
+  gap: 0.6rem;
+}
+.rule .mark {
+  background: #0b7a43;
+  margin-top: 0.3rem;
+}
+.guard {
+  table-layout: fixed;
+}
+.guard th:first-child {
+  width: 44%;
+}
+.pr .guard td {
+  overflow-wrap: break-word;
+}
+.guard .cross {
+  background: var(--stop-wash);
+}
+.guard .ask {
+  background: var(--ask-wash);
+}
+.guard .mark.cross {
+  background: #c4262e;
+}
+.guard .mark.ask {
+  background: #a86b00;
+}
+.hear {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .guard tbody tr {
+    animation: checked 0.15s calc(var(--at) * 0.07s) backwards;
+  }
+}
+@keyframes checked {
+  from {
+    opacity: 0;
+  }
+}
+
 /* The security test: one bar for each way. */
 .bar {
   background: var(--paid-wash);
@@ -486,7 +590,42 @@
   .scroll.tall td:first-child {
     width: 52%;
   }
-  .own {
+  .pair.even {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* A check takes two lines: its name, and below it the payment next to what is allowed. */
+  .guard thead {
+    display: none;
+  }
+  .guard tr {
+    border: 1px solid var(--rule);
+    border-top: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 0.4rem 0.6rem;
+  }
+  .guard tr:first-child {
+    border-top: 1px solid var(--rule);
+  }
+  .pr .guard td {
+    border: 0;
+    padding: 0.1rem 0.4rem 0.1rem 1.6rem;
+  }
+  .pr .guard td:first-child {
+    font-weight: 600;
+    grid-column: 1 / -1;
+    padding-left: 0;
+  }
+  .guard small {
+    font-weight: 400;
+  }
+  .guard td + td::before {
+    color: var(--soft);
+    content: "Payment";
+    display: block;
+    font-size: 0.9375rem;
+  }
+  .guard td + td + td::before {
+    content: "Allowed";
   }
 }

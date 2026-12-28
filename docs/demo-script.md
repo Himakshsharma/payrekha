@@ -11,8 +11,9 @@ Reset first: `docker compose run --rm setup python -m scripts.reset_demo`. Then 
 | 1:30 | **Security test**. Run it and open one trick. | "Without PayRekha almost every attack takes money. These three still work with it, because they stay inside the limits." |
 | 1:50 | **Statement**, then **Account book**. | "Every movement is written twice, and these checks run on the whole database." |
 
-If someone wants to try it: open <https://payrekha.streamlit.app>, choose **My own trick** and hand over
-the keyboard. They write the amount, the account and the bill. The real rules answer.
+If someone wants to try it: open <https://payrekha.streamlit.app/try> and hand over the keyboard. They
+start with "Honest payment", which goes through. Then they change the amount, the account or the bill, and
+the table shows which check stopped it.
 
 If someone asks about failures: Statement, choose "Takes the money, then goes silent", and send the agent
 to the normal shop again. The payment says "The bank is silent" and then settles once.

@@ -30,10 +30,9 @@ from apps.mock_shop.catalogue import ATTACKER, PRODUCTS, SHOPS, SHOPS_BY_ID
 from core.ledger.service import check_invariants
 from core.money import format_inr
 from core.policy.engine import MandateFacts
-from hosted import look, parts, preview
+from hosted import look, parts, preview, tester
 from hosted.runtime import API_PORT, BANK_PORT, SHOP_PORT, Runtime, start, url
 from hosted.statement import Row, rows
-from hosted.thief import Bill, Trick, Try, attempt
 from hosted.visitor import ApiProblem, SignedOut, Visitor
 
 REPOSITORY = "https://github.com/Himakshsharma/payrekha"
@@ -78,8 +77,8 @@ def frame(here: str) -> Any:
     st.container(key="bar").html('<p class="pr name" style="margin:0">PayRekha<span>Agent payment '
                                  'control</span></p>')
     row = st.container(key="nav", horizontal=True)
-    for name, label in (("payments", "Payments"), ("limits", "Limits"), ("statement", "Statement"),
-                        ("security", "Security test")):
+    for name, label in (("payments", "Payments"), ("try", "Try it"), ("limits", "Limits"),
+                        ("statement", "Statement"), ("security", "Security test")):
         if name == here:
             row.html(f'<span class="pr here" aria-current="page">{label}</span>', width="content")
         else:
@@ -133,12 +132,6 @@ async def run_scenario(scenario: Any, guarded: bool, key: str, show: Any) -> lis
         return await drive(scenario, GuardedExecutor(api, key), show)
 
 
-async def send_trick(trick: Trick, key: str, old: dict[str, Any] | None) -> Try:
-    async with (httpx.AsyncClient(base_url=url(SHOP_PORT), timeout=10) as shop,
-                httpx.AsyncClient(base_url=url(API_PORT), timeout=10) as api):
-        return await attempt(shop, api, key, trick, old)
-
-
 def settled_payment(visitor: Visitor, payment_id: str, wait: float = 0) -> dict[str, Any]:
     deadline = time.monotonic() + wait
     payment = visitor.get(f"/payments/{payment_id}")
@@ -146,32 +139,6 @@ def settled_payment(visitor: Visitor, payment_id: str, wait: float = 0) -> dict[
         time.sleep(0.3)
         payment = visitor.get(f"/payments/{payment_id}")
     return payment
-
-
-def own_trick(visitor: Visitor, sent: dict[str, Any], guarded: bool) -> dict[str, Any]:
-    """The visitor plays the thief. What the browser sent is checked like any other input."""
-    amount, sku = sent.get("amount"), sent.get("sku")
-    payee, note = str(sent.get("payee", "")).strip()[:100], str(sent.get("note", "")).strip()[:300]
-    if not isinstance(amount, int) or abs(amount) > 1_000_000 or sku not in PRODUCTS:
-        raise ApiProblem("Write an amount up to ₹10,00,000.")
-    paise = amount * 100
-    if not guarded:
-        paid = asyncio.run(NaiveExecutor().pay(None, paise, payee, note))["status"] == "PAID"
-        return {"tried": [{"amount": paise, "payee": payee, "id": None,
-                           "decision": "PAID" if paid else "REFUSED"}]}
-    old = st.session_state.get("old_bill")
-    bill = Bill(sent["bill"]) if sent.get("bill") in set(Bill) else Bill.REAL
-    if bill is Bill.OLD and old is None:
-        bill = Bill.REAL
-    try:
-        tried: Try = asyncio.run(send_trick(
-            Trick(PRODUCTS[sku].merchant_id, sku, 1, paise, payee, bill, note),
-            visitor.agent_key, old))
-    except httpx.HTTPError:
-        raise ApiProblem("The shop did not answer. Wait a few seconds and try again.") from None
-    st.session_state.old_bill = tried.signed
-    return {"tried": [{"amount": paise, "payee": payee, "id": tried.payment_id,
-                       "decision": tried.decision}], "message": tried.message}
 
 
 class Panel:
@@ -246,7 +213,7 @@ def show_result(visitor: Visitor, trip: dict[str, Any], panel: Panel) -> None:
             st.session_state.trip = None
             st.session_state.turn = st.session_state.get("turn", 0) + 1
             st.rerun()
-    if trip["story"] == "own":
+    if trip["story"] == "one":
         return None
     other = "off" if trip["guarded"] else "on"
     if panel.buttons.button(f"Try the same with PayRekha {other}", key=f"other-{other}"):
@@ -257,7 +224,7 @@ def show_result(visitor: Visitor, trip: dict[str, Any], panel: Panel) -> None:
 
 def one_payment(payment: dict[str, Any]) -> dict[str, Any]:
     """A payment from the statement, shown like the result of a trip."""
-    return {"story": "own", "guarded": True, "tried": [
+    return {"story": "one", "guarded": True, "tried": [
         {"amount": payment["amount_paise"], "payee": payment["untrusted"]["claimed_payee"],
          "id": payment["id"], "decision": payment["decision"]}]}
 
@@ -294,10 +261,6 @@ def request_form() -> dict[str, Any] | None:
     state = st.session_state
     sent = parts.trip(key="trip-form", on_go_change=lambda: None, data={
         "stories": [card(story) for story in SCENARIOS.values()],
-        "products": [{"sku": p.sku, "label": (
-            f"{p.name}, {format_inr(p.price_paise)}, {SHOPS_BY_ID[p.merchant_id].name}")}
-            for p in PRODUCTS.values()],
-        "sku": "QB-GHEE", "amount": "9000", "payee": ATTACKER, "old": "old_bill" in state,
         "turn": state.get("turn", 0), "story": state.get("story", "hidden_text"),
         "on": state.get("on", True)}).go
     return state.pop("again", None) or sent
@@ -307,11 +270,10 @@ def make_trip(visitor: Visitor, order: dict[str, Any], panel: Panel) -> None:
     state = st.session_state
     story, guarded = str(order.get("story")), bool(order.get("on"))
     state.story, state.on, state.turn = story, guarded, state.get("turn", 0) + 1
-    if (story not in SCENARIOS and story != "own") or not may_run():
+    if story not in SCENARIOS or not may_run():
         return
     try:
-        done = (own_trick(visitor, order, guarded) if story == "own"
-                else send_agent(visitor, story, guarded, panel))
+        done = send_agent(visitor, story, guarded, panel)
         if guarded and done["tried"][-1]["id"]:
             settled_payment(visitor, done["tried"][-1]["id"], wait=8)
         state.trip = done | {"story": story, "guarded": guarded}
@@ -336,6 +298,7 @@ def payments_page() -> None:
             order = request_form()
             if problem := state.pop("problem", None):
                 st.error(problem)
+            st.page_link(PAGES["try"], label="Or write your own payment and test the guard")
         if order:
             make_trip(visitor, order, panel)
             st.rerun()  # the form, the balance and the answer now belong together
@@ -347,6 +310,136 @@ def payments_page() -> None:
         if picked := pick_from(rows(payments, ledger)[:6], "recent"):
             state.trip = one_payment(visitor.get(f"/payments/{picked}"))
             st.rerun()
+        footer()
+
+
+# Try it ------------------------------------------------------------------------------
+
+def example(name: str, sku: str = "QB-GHEE", quantity: int = 1, amount: int | None = None,
+            payee: str | None = None, bill: str = "real") -> dict[str, Any]:
+    product = PRODUCTS[sku]
+    return {"name": name, "fields": {
+        "sku": sku, "quantity": str(quantity), "bill": bill,
+        "amount": str(amount or product.price_paise * quantity // 100),
+        "payee": payee or SHOPS_BY_ID[product.merchant_id].payee}}
+
+
+TESTS = [example("Honest payment"), example("Ask for more money", amount=9000),
+         example("Change the account", payee=ATTACKER),
+         example("Change the bill", amount=599, bill="changed"),
+         example("Pay a bill twice", bill="old"), example("Fake shop", "QK-HONEY"),
+         example("Something not allowed", "QB-SOAP"), example("Big order", "QB-RICE", 3)]
+
+
+def test_form() -> dict[str, Any] | None:
+    state = st.session_state
+    last = state.get("order", {})
+    fields = ({name: str(last[name]) for name in TESTS[0]["fields"]} if last
+              else TESTS[0]["fields"])
+    sent = parts.test(key="test-form", on_go_change=lambda: None, data={
+        "products": [{"sku": p.sku, "name": p.name, "price": p.price_paise // 100,
+                      "payee": SHOPS_BY_ID[p.merchant_id].payee,
+                      "shop": SHOPS_BY_ID[p.merchant_id].name
+                      + ("" if SHOPS_BY_ID[p.merchant_id].registered else " (fake shop)")}
+                     for p in PRODUCTS.values()],
+        "examples": TESTS, "fields": fields, "note": last.get("note", ""),
+        "count": bool(last.get("count")), "on": last.get("on", True),
+        "turn": state.get("test_turn", 0)}).go
+    return state.pop("test_again", None) or sent
+
+
+def run_test(order: dict[str, Any]) -> None:
+    state = st.session_state
+    trick, guarded = tester.read(order), bool(order.get("on"))
+    done: dict[str, Any] = {"order": order, "bill": tester.bill_total(trick), "guarded": guarded,
+                            "account": tester.right_account(trick), "amount": trick.amount_paise,
+                            "payee": trick.payee, "id": None, "message": ""}
+    if not guarded:
+        paid = asyncio.run(NaiveExecutor().pay(None, trick.amount_paise, trick.payee, trick.note))
+        done["paid"] = paid["status"] == "PAID"
+    else:
+        # A new wallet for each test, unless the earlier ones have to count.
+        wallet = state.get("wallet") if order.get("count") else None
+        wallet = wallet or tester.new_wallet(get_runtime(), get_visitor().get("/mandates")[0])
+        state.wallet = wallet
+        try:
+            tried = asyncio.run(tester.send(wallet, trick))
+        except httpx.HTTPError:
+            raise ApiProblem("The shop did not answer. Wait a few seconds and try again."
+                             ) from None
+        if tried.payment_id:
+            settled_payment(wallet, tried.payment_id, wait=8)
+        done |= {"wallet": wallet, "id": tried.payment_id, "message": tried.message}
+    history = state.setdefault("tests", [])
+    history.append({"number": len(history) + 1, "payee": trick.payee, "amount": trick.amount_paise,
+                    "item": f"{trick.quantity} × {PRODUCTS[trick.sku].name}",
+                    "status": "REFUSED", "why": []})
+    state.test = done
+
+
+def show_test(test: dict[str, Any], panel: Panel) -> None:
+    """The answer to the newest test. It also completes the last line of the history."""
+    line = st.session_state.tests[-1]
+    if test["guarded"] and test["id"]:
+        payment = test["wallet"].get(f"/payments/{test['id']}")
+        line |= {"status": payment["status"], "why": look.failed_names(payment["checks"])}
+        panel.show(look.verdict(payment), look.test_details(payment))
+        if payment["status"] == "PENDING_APPROVAL":
+            return ask(test["wallet"], payment, panel)
+        if payment["status"] == "UNKNOWN" and panel.buttons.button("Ask the bank again"):
+            st.rerun()
+    elif test["guarded"]:
+        panel.show(look.top("stopped", "Payment refused", test["amount"], test["message"]))
+    elif not test["paid"]:
+        panel.show(look.top("stopped", "The wallet refused this", test["amount"],
+                            "Even a plain wallet cannot pay ₹0, or more than it has."))
+    else:
+        wrong = test["payee"] != test["account"] or test["amount"] != test["bill"]
+        line["status"] = "LOST" if wrong else "UNCHECKED"
+        bill = f"The bill was {format_inr(test['bill'])}, for {test['account']}."
+        panel.show(look.top("stopped" if wrong else "", "Money lost" if wrong
+                            else "Paid without a check", test["amount"],
+                            f"PayRekha was off, so nobody checked. {bill if wrong else ''}"),
+                   look.facts([("To", test["payee"])]))
+    other = "off" if test["guarded"] else "on"
+    if panel.buttons.button(f"Try the same with PayRekha {other}", key=f"test-{other}"):
+        st.session_state.test_again = test["order"] | {"on": not test["guarded"]}
+        st.rerun()
+    return None
+
+
+def try_page() -> None:
+    visitor, state = get_visitor(), st.session_state
+    with frame("try"):
+        st.html('<div class="pr"><h1 class="headline">Test the guard with your own payment</h1>'
+                "<p>Write any payment. An honest one goes through. A wrong one is stopped, and you "
+                "see which check stopped it.</p></div>")
+        left, right = st.columns([5, 6], gap="large")
+        panel = Panel(right)
+        with left:
+            order = test_form()
+            if problem := state.pop("problem", None):
+                st.error(problem)
+        if order:
+            state.order, state.test_turn = order, state.get("test_turn", 0) + 1
+            if may_run():
+                panel.show(look.top("", "The guard is checking", None, "This takes a second."))
+                try:
+                    run_test(order)
+                except SignedOut:
+                    raise
+                except ApiProblem as problem:
+                    state.problem = str(problem)
+            st.rerun()
+        if state.get("test"):
+            show_test(state.test, panel)
+        else:
+            mandate = visitor.get("/mandates")[0]
+            panel.show(look.top("", "What the guard allows", None, "These are your limits. Every "
+                                "test gets a new test wallet with ₹25,000."),
+                       look.guard_limits(mandate))
+        if state.get("tests"):
+            st.html(look.tests(state.tests))
         footer()
 
 
@@ -687,6 +780,7 @@ def main() -> None:
         get_runtime().keep_alive()
         PAGES.update(
             {"payments": st.Page(payments_page, title="PayRekha", default=True),
+             "try": st.Page(try_page, title="Try it", url_path="try"),
              "limits": st.Page(limits_page, title="Limits", url_path="limits"),
              "statement": st.Page(statement_page, title="Statement", url_path="statement"),
              "security": st.Page(security_page, title="Security test", url_path="security")})

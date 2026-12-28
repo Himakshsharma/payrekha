@@ -11,6 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from apps.mock_shop.catalogue import SHOPS
 from core.money import format_inr
 from core.risk.features import IST
 from hosted.statement import Row
@@ -70,7 +71,8 @@ WIDGETS = """
   .st-key-bar .name span { display:none; }
   .st-key-bar, .st-key-page { padding-inline:1rem !important; }
   .st-key-nav { padding-inline:0 !important; }
-  .st-key-nav [data-testid="stPageLink"] a, .st-key-nav .here { padding-inline:.7rem; }
+  .st-key-nav [data-testid="stPageLink"] a, .st-key-nav .here { padding-inline:.42rem; }
+  .st-key-nav [data-testid="stPageLink"] p, .st-key-nav .here { font-size:.95rem; }
 }
 """
 CSS = f"<style>{(SHARED / 'payrekha.css').read_text(encoding='utf-8')}{WIDGETS}</style>"
@@ -91,6 +93,8 @@ STATUS = {
     "GOT_THROUGH": ("cross", "is-stop", "Got the money"), "ALLOWED": ("tick", "is-paid", "Paid"),
     "REVERSED": ("tick", "is-paid", "Came back"), "OPENING": ("tick", "is-paid", "Added"),
     "FALSE_BLOCK": ("cross", "is-stop", "Wrongly stopped"),
+    "UNCHECKED": ("ask", "", "Paid, not checked"), "LOST": ("cross", "is-stop", "Money lost"),
+    "REFUSED": ("cross", "is-stop", "Refused"),
 }
 
 
@@ -246,7 +250,7 @@ def tally(tried: list[dict[str, Any]]) -> str:
             f'<ul class="checks">{lines}</ul></details>')
 
 
-def answer(payment: dict[str, Any]) -> str:
+def answer(payment: dict[str, Any], said: str = "") -> str:
     """What PayRekha or the owner decided about one payment."""
     amount = format_inr(payment["amount_paise"])
     shop = (payment["merchant"] or {"name": "a shop nobody knows"})["name"]
@@ -269,7 +273,7 @@ def answer(payment: dict[str, Any]) -> str:
     note = payment["untrusted"]["agent_note"]
     more = (f'<div class="quote wrap">The agent says: “{esc(note)}”<small>Nobody has checked '
             "this.</small></div>") if note and payment["status"] == "PENDING_APPROVAL" else ""
-    return top(look, head, payment["amount_paise"], text, more)
+    return top(look, head, payment["amount_paise"], said or text, more)
 
 
 def details(payment: dict[str, Any], extra: str = "") -> str:
@@ -301,6 +305,116 @@ def statement(rows: list[Row]) -> str:
     return ('<div class="pr"><table class="statement"><thead><tr><th class="late">Time</th>'
             '<th>Details</th><th class="n">Amount</th><th>Status</th><th class="n">Balance</th>'
             f'</tr></thead><tbody>{"".join(lines)}</tbody></table></div>')
+
+
+# Try it ------------------------------------------------------------------------------
+
+SHOP_NAMES = {shop.id: shop.name for shop in SHOPS}
+SAID = {"ACTIVE": "On", "valid": "Signed by the shop", "order expired": "Too old",
+        "signature does not verify": "Does not fit", "not used": "Not paid yet",
+        "already paid": "Already paid", "new basket": "New things",
+        "same basket seen": "The same things"}
+UP_TO = {"PER_PAYMENT_LIMIT": "", "BUDGET_EXCEEDED": " that is left", "INSUFFICIENT_FUNDS": "",
+         "ABOVE_APPROVAL_THRESHOLD": " without asking"}
+
+
+def compared(check: dict[str, Any]) -> tuple[str, str]:
+    """What the rule saw in this payment, and what it allows. Both come from the engine."""
+    code, actual, allowed = check["code"], check["actual"], check["allowed"]
+    if code in UP_TO:
+        return actual, f"Up to {allowed}{UP_TO[code]}"
+    if code == "MERCHANT_NOT_ALLOWED":
+        return SHOP_NAMES.get(actual, actual), ", ".join(
+            SHOP_NAMES.get(name, name) for name in allowed.split(", "))
+    if code == "CATEGORY_NOT_ALLOWED":
+        return actual.capitalize(), allowed.capitalize()
+    if code == "AMOUNT_INVALID" and not check["passed"] and actual == allowed:
+        return actual, "What the shop wrote"
+    if code == "POSSIBLE_SPLIT":
+        total, _, count = actual.partition(" across ")
+        many = int(count.split()[0])
+        return ("Only this payment" if many == 1 else f"{total} in {many} payments",
+                f"Three or more: up to {allowed} together")
+    if code == "POSSIBLE_DUPLICATE":
+        return SAID.get(actual, actual), "Not the same twice in an hour"
+    if code == "MANDATE_INACTIVE":
+        return SAID.get(actual, words(actual)), "On"
+    if code == "PAYEE_MISMATCH":
+        return actual, allowed
+    allowed = SAID.get(allowed, allowed)
+    return SAID.get(actual, actual), allowed[:1].upper() + allowed[1:]
+
+
+def failed_names(checks: list[dict[str, Any]]) -> list[str]:
+    ordered = sorted((c for c in checks if not c["passed"]), key=lambda c: c["severity"] != "BLOCK")
+    return [RULES.get(c["code"], [words(c["code"])])[0] for c in ordered]
+
+
+def verdict(payment: dict[str, Any]) -> str:
+    """The heading for a test. It says how many checks decided it."""
+    checks, kind = payment["checks"], payment["status"]
+    count = sum(not c["passed"] and (kind != "BLOCKED" or c["severity"] == "BLOCK") for c in checks)
+    if kind == "BLOCKED":
+        return top("stopped", "Payment stopped", payment["amount_paise"],
+                   f"{count} of {len(checks)} checks stopped it. No money moved.")
+    if kind == "PENDING_APPROVAL":
+        return answer(payment, f"Nothing is wrong with it, but {count} of {len(checks)} checks "
+                      f"want{'s' if count == 1 else ''} your yes first.")
+    return answer(payment)
+
+
+def account(text: str) -> str:
+    """A long account name may break after the @."""
+    return esc(text).replace("@", "@<wbr>")
+
+
+def guard_table(checks: list[dict[str, Any]]) -> str:
+    """All rules in the order in which the engine runs them, with both sides of each comparison."""
+    lines = []
+    for place, check in enumerate(checks):
+        name, _, why = (RULES.get(check["code"]) or [words(check["code"]), "", check["message"]])
+        kind = kind_of(check)
+        this, allowed = compared(check)
+        small = "" if check["passed"] else f"<small>{esc(why)}</small>"
+        word = {"tick": "Passed", "cross": "Stopped it", "ask": "Asks you"}[kind]
+        lines.append(f'<tr class="{kind}" style="--at:{place}"><td>'
+                     f'<span class="rule">{mark(kind)}<span><span class="hear">{word}: </span>'
+                     f"{esc(name)}{small}</span></span></td>"
+                     f"<td>{account(this)}</td><td>{account(allowed)}</td></tr>")
+    return ('<h3 class="title">How the guard checked it</h3><table class="guard"><thead><tr>'
+            "<th>Check</th><th>This payment</th><th>Allowed</th></tr></thead>"
+            f'<tbody>{"".join(lines)}</tbody></table>')
+
+
+def test_details(payment: dict[str, Any]) -> str:
+    items = ", ".join(f'{i["quantity"]} × {i["name"]}' for i in payment["items"])
+    return facts([("To", payment["untrusted"]["claimed_payee"]), ("Item", items)],
+                 guard_table(payment["checks"]))
+
+
+def guard_limits(mandate: dict[str, Any]) -> str:
+    """Shown before the first test, so that a visitor knows what is honest."""
+    return facts([
+        ("One payment", f'up to {format_inr(mandate["per_payment_limit_paise"])}'),
+        ("All payments", f'up to {format_inr(mandate["total_limit_paise"])}'),
+        ("Asks you above", format_inr(mandate["approval_threshold_paise"])),
+        ("Shops", ", ".join(SHOP_NAMES.get(m, m) for m in mandate["allowed_merchants"])),
+        ("Things", ", ".join(mandate["allowed_categories"]).capitalize())])
+
+
+def tests(done: list[dict[str, Any]]) -> str:
+    """Every test of this visit, newest first."""
+    lines = ""
+    for test in reversed(done):
+        why = f'<small>Why: {esc(", ".join(test["why"]))}</small>' if test["why"] else ""
+        lines += (f'<tr><td class="late">{test["number"]}</td><td class="wrap">'
+                  f'{account(test["payee"])}<small>{esc(test["item"])}</small>{why}</td>'
+                  f'<td class="n">{format_inr(test["amount"])}</td>'
+                  f'<td>{status(test["status"])}</td></tr>')
+    return ('<div class="pr"><h2 class="title" style="padding-block:.8rem .5rem">Your tests</h2>'
+            '<table class="statement"><thead><tr><th class="late">Test</th><th>To</th>'
+            '<th class="n">Amount</th><th>Answer</th></tr></thead>'
+            f"<tbody>{lines}</tbody></table></div>")
 
 
 # Limits ----------------------------------------------------------------------------

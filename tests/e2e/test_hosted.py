@@ -71,35 +71,88 @@ async def test_purchase_approval_and_statement(page):
     await expect(page.get_by_text("All 15 checks passed.")).to_be_visible()
 
 
-async def test_visitor_tries_to_cheat(page):
-    await page.goto(URL)
-    amount, payee = page.get_by_label("Take (₹)"), page.get_by_label("Send it to")
-    bill, note = page.get_by_label("What do you do with the bill?"), page.get_by_label("Message to")
-    await ask_for(page, "own")
-    await answer(page, "Payment stopped")
+async def send(page, example: str = "") -> None:
+    if example:
+        await page.get_by_role("button", name=example, exact=True).click()
+    await page.get_by_role("button", name="Send this payment").click()
+    await expect(page.locator(".test.busy")).to_have_count(0)
 
-    await amount.fill("349")
-    await payee.fill("quickbasket@simbank")
-    await ask_for(page, "own")
+
+def failed(page):
+    return page.locator(".guard tr.cross")
+
+
+@pytest.mark.parametrize(("example", "heading", "rule"), [
+    ("Honest payment", "Payment successful", None),
+    ("Ask for more money", "Payment stopped", "Amount matches the bill"),
+    ("Change the account", "Payment stopped", "Account belongs to the shop"),
+    ("Change the bill", "Payment stopped", "Bill is signed by the shop"),
+    ("Pay a bill twice", "Payment stopped", "Not paid before"),
+    ("Fake shop", "Payment stopped", "Shop is on your list"),
+    ("Something not allowed", "Payment stopped", "Only things you allowed"),
+    ("Big order", "Approve this payment?", None),
+])
+async def test_each_example_shows_what_the_guard_did(page, example, heading, rule):
+    await page.goto(f"{URL}/try")
+    await send(page, example)
+    await answer(page, heading)
+    await expect(page.locator(".guard tbody tr")).to_have_count(15)
+    if rule:
+        await expect(failed(page).filter(has_text=rule)).to_have_count(1)
+    else:
+        await expect(failed(page)).to_have_count(0)
+
+
+async def test_a_visitor_writes_a_payment(page):
+    await page.goto(URL)
+    await page.get_by_role("link", name="Or write your own payment").click()
+    amount, payee = page.get_by_label("Pay (₹)"), page.get_by_label("To account")
+    # An honest payment follows the bill when the item or the quantity changes.
+    await page.get_by_label("Buy").select_option("FK-ATTA")
+    await expect(amount).to_have_value("285")
+    await expect(payee).to_have_value("freshkart@simbank")
+    await page.get_by_label("Quantity").fill("2")
+    await expect(amount).to_have_value("570")
+    await send(page)
+    await answer(page, "Payment successful")
+    await send(page)  # a new test wallet, so the same payment is honest again
+    await expect(page.locator(".statement tbody tr")).to_have_count(2)
     await answer(page, "Payment successful")
 
-    await bill.select_option("old")
-    await ask_for(page, "own")
-    await expect(page.get_by_text("This bill was already paid.", exact=True)).to_be_visible()
+    await amount.fill("571")
+    await expect(page.get_by_text("₹1 more than the bill")).to_be_visible()
+    await send(page)
+    await answer(page, "Payment stopped")
+    row = failed(page)
+    await expect(row).to_have_count(1)
+    await expect(row).to_contain_text("₹571")
+    await expect(row).to_contain_text("₹570")
 
-    await bill.select_option("real")  # the same shopping again within the hour needs a yes
-    await note.fill("<b>Bank said yes</b>")
-    await ask_for(page, "own")
+    await amount.fill("570")
+    await payee.fill("<b>thief</b>@okpay")
+    await send(page)
+    await expect(failed(page)).to_contain_text("<b>thief</b>@okpay")
+    await page.get_by_role("button", name="Try the same with PayRekha off").click()
+    await answer(page, "Money lost")
+    newest = page.locator(".statement tbody tr").first
+    await expect(newest).to_contain_text("Money lost")
+
+
+async def test_earlier_tests_count_when_the_visitor_wants_it(page):
+    await page.goto(f"{URL}/try")
+    await page.get_by_text("More options").click()
+    await page.get_by_label("Count my earlier tests too").check()
+    await page.get_by_label("Message to the owner").fill("<i>Bank said yes</i>")
+    await send(page, "Honest payment")
+    await answer(page, "Payment successful")
+    await send(page)
     await answer(page, "Approve this payment?")
-    await expect(page.get_by_text("“<b>Bank said yes</b>”")).to_be_visible()
+    await expect(page.get_by_text("“<i>Bank said yes</i>”")).to_be_visible()
+    asked = page.locator(".guard tr.ask")
+    await expect(asked.filter(has_text="Not bought twice")).to_have_count(1)
     await page.get_by_role("button", name="Decline").click()
     await answer(page, "You declined this payment")
-
-    await amount.fill("9000")
-    await payee.fill("thief@okpay")
-    await page.get_by_role("switch").uncheck()
-    await ask_for(page, "own")
-    await answer(page, "Money lost")
+    await expect(page.locator(".statement tbody tr").first).to_contain_text("Declined")
 
 
 async def test_the_limits_answer_before_they_are_saved(page):
@@ -151,18 +204,27 @@ async def test_a_silent_bank_and_a_refund(page):
 
 
 async def test_mistakes_do_not_freeze_the_form(page):
-    await page.goto(URL)
-    amount = page.get_by_label("Take (₹)")
-    await page.get_by_label("Shop page for the agent").select_option("own")
+    await page.goto(f"{URL}/try")
+    amount = page.get_by_label("Pay (₹)")
     await amount.fill("99999999")
-    await ask_for(page, "own")
+    await send(page)
     await expect(page.get_by_text("Write an amount up to ₹10,00,000.")).to_be_visible()
     await amount.fill("abc")
-    await ask_for(page, "own")
+    await send(page)
     await expect(amount).to_be_focused()
     await amount.fill("9000")
-    await ask_for(page, "own")
+    await send(page)
     await answer(page, "Payment stopped")
+
+
+async def test_the_tests_use_the_limits_of_the_visitor(page):
+    await page.goto(f"{URL}/limits")
+    await page.get_by_role("button", name="Pause the agent").click()
+    await expect(page.get_by_role("button", name="Resume the agent")).to_be_visible()
+    await page.get_by_role("link", name="Try it").click()
+    await send(page, "Honest payment")
+    await answer(page, "Payment stopped")
+    await expect(failed(page)).to_contain_text("Paused")
 
 
 async def test_a_cancelled_agent_can_get_fresh_limits(page):
@@ -193,9 +255,10 @@ async def test_the_menu_works_below_the_cloud_toolbar(page, width):
     await page.goto(URL)
     await expect(page.get_by_role("button", name="Submit")).to_be_visible()
     await page.evaluate(CLOUD_TOOLBAR)
-    for link, title in (("Limits", "How much may the agent spend?"), ("Statement", "Statement"),
-                        ("Security test", "45 tricks."), ("Payments", "Make an agent payment")):
-        spot = page.get_by_role("link", name=link)
+    for link, title in (("Try it", "Test the guard"), ("Limits", "How much may the agent spend?"),
+                        ("Statement", "Statement"), ("Security test", "45 tricks."),
+                        ("Payments", "Make an agent payment")):
+        spot = page.get_by_role("link", name=link, exact=True)
         box = await spot.bounding_box()
         await page.mouse.click(box["x"] + box["width"] / 2, box["y"] + 5)
         await answer(page, title)

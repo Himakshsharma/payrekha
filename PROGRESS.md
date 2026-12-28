@@ -19,7 +19,7 @@
 The interface follows a net banking site: Payments, Limits, Statement and Security test. See decision
 0014.
 
-In the hosted version, a visitor can play the thief under "My own trick". See decision 0011.
+In the hosted version, a visitor can write any payment under "Try it". See decisions 0011 and 0015.
 
 ## Next
 
