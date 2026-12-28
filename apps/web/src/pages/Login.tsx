@@ -19,12 +19,15 @@ export function Login() {
     signIn.mutate();
   }
   return (
-    <main className="grid min-h-dvh lg:grid-cols-[14fr_16fr]">
-      <form
-        onSubmit={submit}
-        className="pr grid content-start gap-5 px-5 py-6 sm:px-10 lg:px-13 lg:py-[12vh]"
-      >
-        <h1 className="headline">PayRekha</h1>
+    <main className="pr">
+      <div className="bg-[var(--bar)] text-white">
+        <div className="mx-auto flex min-h-16 max-w-[75rem] items-center px-4 sm:px-5">
+          <h1 className="text-[1.45rem] font-bold">PayRekha</h1>
+          <span className="ml-3.5 max-sm:hidden">Agent payment control</span>
+        </div>
+      </div>
+      <form onSubmit={submit} className="mx-auto grid max-w-[26rem] gap-4 px-4 py-10">
+        <h2 className="headline">Sign in</h2>
         <label>
           Email
           <input
@@ -55,9 +58,6 @@ export function Login() {
           The email and password for the local demo are in the README. No real money is used.
         </p>
       </form>
-      <div className="panel px-5 py-10 max-lg:order-first sm:px-10 lg:px-16 lg:py-[12vh]">
-        <p className="answer pt-0!">The AI shops. You stay in charge of the money.</p>
-      </div>
     </main>
   );
 }

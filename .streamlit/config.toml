@@ -10,77 +10,14 @@ showErrorDetails = "none"
 
 [theme]
 base = "light"
-primaryColor = "#1a56c4"
+primaryColor = "#0a3d7c"
 backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f3f6fb"
-textColor = "#14213a"
-borderColor = "#d5dbe6"
-linkColor = "#1a56c4"
-baseRadius = "8px"
+secondaryBackgroundColor = "#e9eef5"
+textColor = "#1a2433"
+borderColor = "#d4dae2"
+linkColor = "#0a4fa8"
+baseRadius = "3px"
 baseFontSize = 17
 showWidgetBorder = true
-font = "Mukta, sans-serif"
-headingFont = "Mukta, sans-serif"
-
-[[theme.fontFaces]]
-family = "Mukta"
-url = "app/static/mukta-latin-400-normal.woff2"
-weight = 400
-style = "normal"
-unicodeRange = "U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212"
-
-[[theme.fontFaces]]
-family = "Mukta"
-url = "app/static/mukta-latin-ext-400-normal.woff2"
-weight = 400
-style = "normal"
-unicodeRange = "U+0100-012F, U+0139-017E, U+02C7, U+20A8, U+20B9-20BA"
-
-[[theme.fontFaces]]
-family = "Mukta"
-url = "app/static/mukta-devanagari-400-normal.woff2"
-weight = 400
-style = "normal"
-unicodeRange = "U+0900-097F, U+200C-200D, U+25CC"
-
-[[theme.fontFaces]]
-family = "Mukta"
-url = "app/static/mukta-latin-600-normal.woff2"
-weight = 600
-style = "normal"
-unicodeRange = "U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212"
-
-[[theme.fontFaces]]
-family = "Mukta"
-url = "app/static/mukta-latin-ext-600-normal.woff2"
-weight = 600
-style = "normal"
-unicodeRange = "U+0100-012F, U+0139-017E, U+02C7, U+20A8, U+20B9-20BA"
-
-[[theme.fontFaces]]
-family = "Mukta"
-url = "app/static/mukta-devanagari-600-normal.woff2"
-weight = 600
-style = "normal"
-unicodeRange = "U+0900-097F, U+200C-200D, U+25CC"
-
-[[theme.fontFaces]]
-family = "Mukta"
-url = "app/static/mukta-latin-800-normal.woff2"
-weight = 800
-style = "normal"
-unicodeRange = "U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212"
-
-[[theme.fontFaces]]
-family = "Mukta"
-url = "app/static/mukta-latin-ext-800-normal.woff2"
-weight = 800
-style = "normal"
-unicodeRange = "U+0100-012F, U+0139-017E, U+02C7, U+20A8, U+20B9-20BA"
-
-[[theme.fontFaces]]
-family = "Mukta"
-url = "app/static/mukta-devanagari-800-normal.woff2"
-weight = 800
-style = "normal"
-unicodeRange = "U+0900-097F, U+200C-200D, U+25CC"
+font = "sans-serif"
+headingFont = "sans-serif"

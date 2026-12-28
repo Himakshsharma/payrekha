@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Upload } from "lucide-react";
 import { useState, type ChangeEvent } from "react";
-import { Empty, Loading, MarkIcon, Problem, Spinner, Status } from "../components/ui";
+import { Page } from "../components/Shell";
+import { StatementTable } from "../components/StatementTable";
+import { Empty, Loading, MarkIcon, Problem, Spinner } from "../components/ui";
 import {
   get,
   getText,
@@ -11,36 +13,40 @@ import {
   type Payment,
   type Reconciliation,
 } from "../lib/api";
-import { clock, inr, toPaise, when, words } from "../lib/format";
+import { clock, inr, toPaise, words } from "../lib/format";
+import { Link } from "react-router-dom";
+import { statement } from "../lib/statement";
 import { useLedger, useMandates, usePayment, usePayments } from "../lib/queries";
 
-const TABS = ["Payments", "Account book", "Bank's copy", "Who did what"] as const;
+const TABS = ["Payments", "Account book", "Bank's copy", "Audit log"] as const;
 type Tab = (typeof TABS)[number];
 
-export function Accounts() {
+export function Statement() {
   const [tab, setTab] = useState<Tab>("Payments");
   return (
-    <section aria-label="Accounts" className="mt-14">
-      <h2 className="heading">Where did the money go?</h2>
-      <div className="mt-3 mb-6 flex gap-6 overflow-x-auto" role="group" aria-label="Ledger views">
+    <Page>
+      <h1 className="headline">Statement</h1>
+      <div
+        className="mt-3 mb-5 flex gap-6 overflow-x-auto border-b border-rule"
+        role="group"
+        aria-label="Views"
+      >
         {TABS.map((name) => (
           <button
             key={name}
             aria-pressed={tab === name}
             onClick={() => setTab(name)}
-            className="min-h-11 border-b-[3px] border-transparent text-lg whitespace-nowrap hover:border-rule aria-pressed:border-blue aria-pressed:text-blue"
+            className="min-h-11 border-b-[3px] border-transparent font-semibold whitespace-nowrap hover:border-rule aria-pressed:border-blue aria-pressed:text-blue"
           >
             {name}
           </button>
         ))}
       </div>
-      <div>
-        {tab === "Account book" && <Journal />}
-        {tab === "Payments" && <Payments />}
-        {tab === "Bank's copy" && <BankFile />}
-        {tab === "Who did what" && <Audit />}
-      </div>
-    </section>
+      {tab === "Account book" && <Journal />}
+      {tab === "Payments" && <Payments />}
+      {tab === "Bank's copy" && <BankFile />}
+      {tab === "Audit log" && <Audit />}
+    </Page>
   );
 }
 
@@ -56,13 +62,26 @@ function Journal() {
   if (ledger.isError) return <Problem error={ledger.error} retry={() => void ledger.refetch()} />;
   return (
     <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_24rem]">
-      <section aria-label="Account book" className="pr min-w-0">
-        <p>Every rupee is written twice: a debit and a credit.</p>
-        <ul className="rows">
-          {ledger.data.entries.map((entry) => (
-            <Entry key={entry.id} entry={entry} />
-          ))}
-        </ul>
+      <section aria-label="Account book" className="min-w-0">
+        <p className="pb-2!">Every rupee is written twice: a debit and a credit.</p>
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Entry</th>
+                <th>Debit</th>
+                <th>Credit</th>
+                <th className="n">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ledger.data.entries.map((entry) => (
+                <Entry key={entry.id} entry={entry} />
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
       <HealthPanel balances={ledger.data.balances} />
     </div>
@@ -84,15 +103,13 @@ function Entry({ entry }: { entry: LedgerEntry }) {
       .map((line) => ACCOUNTS[line.account])
       .join(", ");
   return (
-    <li>
-      <span className="money">{inr(entry.lines[0]?.amount_paise ?? 0)}</span>
-      <span>
-        {ENTRIES[entry.kind]} <span className="soft">{clock(entry.created_at)}</span>
-      </span>
-      <span>
-        Debit {account("DEBIT")}, credit {account("CREDIT")}
-      </span>
-    </li>
+    <tr>
+      <td>{clock(entry.created_at)}</td>
+      <td>{ENTRIES[entry.kind]}</td>
+      <td>{account("DEBIT")}</td>
+      <td>{account("CREDIT")}</td>
+      <td className="n">{inr(entry.lines[0]?.amount_paise ?? 0)}</td>
+    </tr>
   );
 }
 
@@ -102,7 +119,7 @@ function HealthPanel({ balances }: { balances: Record<string, number> }) {
     queryFn: () => get<Health>("/ledger/health"),
   });
   return (
-    <aside aria-label="Balances and checks" className="pr">
+    <aside aria-label="Balances and checks">
       <p>
         {inr(balances.USER_WALLET ?? 0)} in the wallet, {inr(balances.PAYMENT_CLEARING ?? 0)} on
         hold.
@@ -144,20 +161,23 @@ const BANK_MODES = [
 
 function Payments() {
   const payments = usePayments();
+  const ledger = useLedger();
   const [selected, setSelected] = useState<string | null>(null);
   const mode = useMutation({
     mutationFn: (value: string) => post("/demo/bank-mode", { body: { mode: value, count: 1 } }),
   });
-  if (payments.isPending) return <Loading />;
   if (payments.isError)
     return <Problem error={payments.error} retry={() => void payments.refetch()} />;
+  if (ledger.isError) return <Problem error={ledger.error} retry={() => void ledger.refetch()} />;
+  if (payments.isPending || ledger.isPending) return <Loading />;
   return (
-    <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_26rem]">
+    <div className="grid gap-x-9 gap-y-10 lg:grid-cols-[minmax(0,1fr)_23rem]">
       <section className="min-w-0" aria-label="Payments">
-        <label className="pr mb-5 block max-w-sm">
+        <StatementTable rows={statement(payments.data, ledger.data)} pick={setSelected} />
+        <label className="mt-6 block max-w-sm">
           What the bank does next time
           <select
-            className="input mt-1"
+            className="input"
             defaultValue="success"
             onChange={(event) => mode.mutate(event.target.value)}
           >
@@ -169,32 +189,6 @@ function Payments() {
           </select>
         </label>
         <Problem error={mode.error} />
-        {payments.data.length === 0 ? (
-          <Empty title="No payments yet">Send the agent shopping first.</Empty>
-        ) : (
-          <ul className="divide-y divide-rule border-y border-rule">
-            {payments.data.map((payment) => (
-              <li key={payment.id}>
-                <button
-                  className="grid min-h-12 w-full grid-cols-[5.5rem_1fr] items-center gap-x-4 px-2 sm:grid-cols-[6.5rem_1fr_auto] py-1.5 text-left hover:bg-wash aria-pressed:bg-wash"
-                  aria-pressed={payment.id === selected}
-                  onClick={() => setSelected(payment.id)}
-                >
-                  <span className="font-semibold">{inr(payment.amount_paise)}</span>
-                  <span className="min-w-0">
-                    <span className="block truncate">
-                      {payment.merchant?.name ?? "Unknown merchant"}
-                    </span>
-                    <span className="text-[0.9375rem] text-soft">{when(payment.created_at)}</span>
-                  </span>
-                  <span className="max-sm:col-start-2">
-                    <Status value={payment.status} />
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
       </section>
       <PaymentDetail id={selected} />
     </div>
@@ -213,7 +207,11 @@ function PaymentDetail({ id }: { id: string | null }) {
       <h3 className="heading">
         {inr(payment.amount_paise)} to {payment.merchant?.name ?? "an unknown merchant"}
       </h3>
-      <p className="break-all text-soft">{payment.id}</p>
+      <p>
+        <Link to="/" state={{ show: payment.id }}>
+          See its checks
+        </Link>
+      </p>
       <ol className="mt-4 border-l-2 border-ink pl-5">
         {payment.timeline?.map((event) => (
           <li key={event.seq} className="relative pb-4 last:pb-0">
@@ -258,7 +256,7 @@ function Refund({ payment }: { payment: Payment }) {
   if (left === 0) return <p className="mt-5 text-soft">The refund is being processed.</p>;
   return (
     <form
-      className="pr mt-6 border-t border-rule pt-4"
+      className="mt-6 border-t border-rule pt-4"
       onSubmit={(event) => {
         event.preventDefault();
         refund.mutate();
@@ -370,24 +368,22 @@ function BankFile() {
               <p className="text-soft">This exact file was imported before. Nothing changed.</p>
             )}
             <div className="mt-3 overflow-x-auto">
-              <table className="w-full min-w-[36rem] border-collapse">
+              <table>
                 <thead>
-                  <tr className="border-b-2 border-ink">
-                    <th className="py-2 pr-4">Difference</th>
-                    <th className="pr-4">Our ledger</th>
-                    <th className="pr-4">Bank</th>
+                  <tr>
+                    <th>Difference</th>
+                    <th>Our ledger</th>
+                    <th>Bank</th>
                     <th>Reference</th>
                   </tr>
                 </thead>
                 <tbody>
                   {result.exceptions.map((item) => (
-                    <tr key={item.reference} className="border-b border-rule align-top">
-                      <td className="py-2 pr-4 font-semibold">{CATEGORIES[item.category]}</td>
+                    <tr key={item.reference}>
+                      <td className="font-semibold">{CATEGORIES[item.category]}</td>
                       <Cell amount={item.ledger_amount_paise} status={item.ledger_status} />
                       <Cell amount={item.bank_amount_paise} status={item.bank_status} />
-                      <td className="py-2 text-[0.9375rem] break-all text-soft">
-                        {item.reference}
-                      </td>
+                      <td className="break-all text-soft">{item.reference}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -402,7 +398,7 @@ function BankFile() {
 
 function Cell({ amount, status }: { amount: number | null; status: string | null }) {
   return (
-    <td className="py-2 pr-4">
+    <td>
       {amount === null ? (
         <span className="text-soft">Not there</span>
       ) : (
@@ -459,24 +455,30 @@ function Audit() {
         Every line carries a fingerprint of the line before it, so an edit shows. That makes
         cheating visible, not impossible.
       </p>
-      <ol className="mt-5 divide-y divide-rule border-y border-rule">
-        {events.data.toReversed().map((event) => (
-          <li
-            key={event.seq}
-            className="grid grid-cols-[2.5rem_1fr_auto] items-baseline gap-x-4 py-2"
-          >
-            <span className="text-right text-soft">{event.seq}</span>
-            <span>
-              <span className="font-semibold">{words(event.type)}</span>{" "}
-              {event.payload.amount_paise !== undefined && inr(event.payload.amount_paise)}
-              <span className="block font-mono text-sm break-all text-soft">
-                {event.hash.slice(0, 32)}
-              </span>
-            </span>
-            <span className="text-soft">{clock(event.at)}</span>
-          </li>
-        ))}
-      </ol>
+      <div className="scroll mt-4">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Entry</th>
+              <th>Fingerprint</th>
+              <th className="n">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {events.data.toReversed().map((event) => (
+              <tr key={event.seq}>
+                <td>{clock(event.at)}</td>
+                <td>{words(event.type)}</td>
+                <td className="text-soft">{event.hash.slice(0, 16)}</td>
+                <td className="n">
+                  {event.payload.amount_paise !== undefined && inr(event.payload.amount_paise)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }

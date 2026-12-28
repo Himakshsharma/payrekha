@@ -1,7 +1,7 @@
 @import "tailwindcss";
-@import "@fontsource/mukta/400.css";
-@import "@fontsource/mukta/600.css";
-@import "@fontsource/mukta/800.css";
+@import "@fontsource/source-sans-3/400.css";
+@import "@fontsource/source-sans-3/600.css";
+@import "@fontsource/source-sans-3/700.css";
 @import "./payrekha.css" layer(components);
 
 :root {
@@ -24,13 +24,13 @@
 @layer base {
   body {
     @apply bg-paper font-sans text-ink antialiased;
-    font-size: 1.125rem;
+    font-size: 1.0625rem;
     line-height: 1.5;
     accent-color: var(--blue);
     caret-color: var(--blue);
   }
   :focus-visible {
-    outline: 3px solid var(--blue);
+    outline: 3px solid var(--tab);
     outline-offset: 2px;
   }
   button:not(:disabled),
@@ -45,13 +45,13 @@
 
 @layer components {
   .heading {
-    @apply text-[1.6rem] leading-tight font-extrabold;
+    @apply text-[1.2rem] leading-tight font-bold text-blue;
   }
   .button {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-soft bg-transparent px-5 font-semibold whitespace-nowrap;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[3px] border border-rule bg-paper px-5 font-semibold whitespace-nowrap;
   }
   .button:hover:not(:disabled) {
-    background: color-mix(in oklab, currentColor 9%, transparent);
+    background: var(--wash);
   }
   .button:disabled {
     @apply cursor-not-allowed opacity-50;
@@ -64,19 +64,9 @@
   .button-main:hover:not(:disabled) {
     background: color-mix(in oklab, var(--blue) 86%, #000);
   }
-  .panel .button {
-    border: 2px solid var(--on);
-  }
-  .panel .button-main {
-    background: var(--on);
-    color: var(--ask);
-  }
-  .panel .button-main:hover:not(:disabled) {
-    background: color-mix(in oklab, var(--on) 85%, var(--ask));
-  }
   /* One of several shops or kinds of things. */
   .pick {
-    @apply inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-rule px-4;
+    @apply inline-flex min-h-11 cursor-pointer items-center rounded-[3px] border border-rule px-4;
   }
   .pick:has(:checked) {
     border-color: var(--blue);
@@ -84,7 +74,7 @@
     color: var(--blue);
   }
   .pick:has(:focus-visible) {
-    outline: 3px solid var(--blue);
+    outline: 3px solid var(--tab);
     outline-offset: 2px;
   }
 }

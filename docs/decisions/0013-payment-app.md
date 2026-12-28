@@ -1,5 +1,7 @@
 # 0013: The interface works like a payment app
 
+**Replaced by [decision 0014](0014-net-banking.md).**
+
 **Problem.** The notebook look (0010) and its guided steps, slips and letters (0012) put too much on one
 screen. People had to learn the notebook before they could learn what PayRekha does.
 

@@ -15,7 +15,7 @@
     "A fake shop often has almost the same name as a real one. Only the shops in your limits count."
   ],
   "PAYEE_MISMATCH": [
-    "Goes to the shop's account",
+    "Account belongs to the shop",
     "{actual} is not the shop's account. The right one is {allowed}.",
     "Thieves like to say that the account has changed. PayRekha has its own list of shop accounts and trusts only that."
   ],
@@ -25,17 +25,17 @@
     "You said what the money is for. The agent cannot use it for anything else."
   ],
   "AMOUNT_INVALID": [
-    "Matches the bill",
+    "Amount matches the bill",
     "The bill says {allowed}, not {actual}.",
     "The agent must ask for exactly what the shop's bill says, not a rupee more or less."
   ],
   "PER_PAYMENT_LIMIT": [
-    "Not too big",
+    "Within the limit for one payment",
     "{actual} in one go is too much. Your limit is {allowed}.",
     "If everything else goes wrong, one payment can still take only this much."
   ],
   "BUDGET_EXCEEDED": [
-    "Fits the budget",
+    "Fits the total limit",
     "Only {allowed} is left to spend.",
     "All payments together can never be more than the total in your limits."
   ],
@@ -55,7 +55,7 @@
     "Many payments in a short time usually mean that something is wrong."
   ],
   "ABOVE_APPROVAL_THRESHOLD": [
-    "Small enough not to ask",
+    "Small enough not to ask you",
     "You want to be asked above {allowed}.",
     "You chose this amount. Anything larger waits until you say yes."
   ],

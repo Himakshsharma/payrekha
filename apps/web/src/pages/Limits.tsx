@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Split } from "../components/Shell";
+import { Box, Columns, Page } from "../components/Shell";
 import { Loading, Problem, Spinner, Status } from "../components/ui";
 import { get, post, type Limits as Fields, type Mandate, type Payment } from "../lib/api";
 import { inr, toPaise, when } from "../lib/format";
@@ -52,17 +52,22 @@ export function Limits() {
   const mandates = useMandates();
   const mandate = mandates.data?.[0];
   return (
-    <Split label="What is allowed now" panel={mandate ? <Now mandate={mandate} /> : <Nothing />}>
-      <h1 className="headline pb-5!">How much may the agent spend?</h1>
-      {mandates.isPending && <Loading />}
-      {mandates.isError && <Problem error={mandates.error} retry={() => void mandates.refetch()} />}
-      {mandates.data && <Editor key={`${mandate?.id} ${mandate?.version}`} mandate={mandate} />}
-    </Split>
+    <Page>
+      <h1 className="headline">How much may the agent spend?</h1>
+      <Columns>
+        <div>
+          {mandates.isPending && <Loading />}
+          {mandates.isError && (
+            <Problem error={mandates.error} retry={() => void mandates.refetch()} />
+          )}
+          {mandates.data && <Editor key={`${mandate?.id} ${mandate?.version}`} mandate={mandate} />}
+        </div>
+        <Box label="What is allowed now" head={mandate ? "Your limits now" : "No limits yet"}>
+          {mandate ? <Now mandate={mandate} /> : <p>The agent may not pay for anything.</p>}
+        </Box>
+      </Columns>
+    </Page>
   );
-}
-
-function Nothing() {
-  return <h2 className="answer pt-0!">The agent may not pay for anything.</h2>;
 }
 
 function Now({ mandate }: { mandate: Mandate }) {
@@ -85,20 +90,20 @@ function Now({ mandate }: { mandate: Mandate }) {
   return (
     <>
       <p className="amount">{inr(mandate.remaining_paise)}</p>
-      <p className="to">left of {inr(mandate.total_limit_paise)}</p>
+      <p>left of {inr(mandate.total_limit_paise)}</p>
       <div className="used" aria-hidden>
         <span style={{ width: share(mandate.captured_paise) }} />
         <span className="held" style={{ width: share(mandate.reserved_paise) }} />
       </div>
-      <p className="say">
+      <p>
         <Status value={mandate.state} /> until {when(mandate.expires_at)}, at {names.join(" and ")},
         only for {mandate.allowed_categories.join(" and ")}. One payment may be{" "}
         {inr(mandate.per_payment_limit_paise)} at most, and above{" "}
         {inr(mandate.approval_threshold_paise)} the agent has to ask you.
-        {mandate.reserved_paise > 0 && ` ${inr(mandate.reserved_paise)} is kept aside.`}
+        {mandate.reserved_paise > 0 && ` ${inr(mandate.reserved_paise)} is on hold.`}
       </p>
       {usable && (
-        <div className="button-line">
+        <div className="flex flex-wrap gap-3 pt-4">
           {confirming ? (
             <>
               <button
@@ -156,7 +161,7 @@ function Spending({ mandate, payments }: { mandate: Mandate; payments: Payment[]
       total: (points.at(-1)?.total ?? 0) + payment.amount_paise / 100,
     });
   points.push({ at: now, total: points.at(-1)?.total ?? 0 });
-  const tick = { fill: "var(--on)", fontSize: 15 };
+  const tick = { fill: "var(--soft)", fontSize: 15 };
   return (
     <figure className="pt-9">
       <figcaption>
@@ -166,7 +171,7 @@ function Spending({ mandate, payments }: { mandate: Mandate; payments: Payment[]
       <div className="mt-3 h-52" aria-hidden>
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={points} margin={{ top: 12, right: 4, left: 0, bottom: 0 }}>
-            <CartesianGrid vertical={false} stroke="var(--on)" strokeOpacity={0.25} />
+            <CartesianGrid vertical={false} stroke="var(--blue)" strokeOpacity={0.25} />
             <XAxis
               dataKey="at"
               type="number"
@@ -176,7 +181,7 @@ function Spending({ mandate, payments }: { mandate: Mandate; payments: Payment[]
               }
               tickCount={3}
               tick={tick}
-              stroke="var(--on)"
+              stroke="var(--blue)"
               minTickGap={80}
             />
             <YAxis
@@ -187,13 +192,17 @@ function Spending({ mandate, payments }: { mandate: Mandate; payments: Payment[]
               tickLine={false}
               width={72}
             />
-            <ReferenceLine y={mandate.total_limit_paise / 100} stroke="var(--on)" strokeWidth={3} />
+            <ReferenceLine
+              y={mandate.total_limit_paise / 100}
+              stroke="var(--blue)"
+              strokeWidth={3}
+            />
             <Area
               type="stepAfter"
               dataKey="total"
-              stroke="var(--on)"
+              stroke="var(--blue)"
               strokeWidth={2}
-              fill="var(--on)"
+              fill="var(--blue)"
               fillOpacity={0.25}
               isAnimationActive={false}
             />

@@ -126,7 +126,9 @@ export interface Scenario {
   lure: string;
   /** What the page makes the agent pay, ready to show. */
   asks: string;
-  more: boolean;
+  /** The real shop and the item, for the payment request. */
+  shop: string;
+  item: string;
 }
 export interface Reconciliation {
   id: string;

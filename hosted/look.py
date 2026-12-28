@@ -1,5 +1,5 @@
-"""HTML for the hosted page. It works like a payment app: choices on the left, one large result
-on the right.
+"""HTML for the hosted page. It works like a net banking site: a request on the left, the answer
+in a box on the right, and a statement below.
 
 The stylesheet and the wording of the rules are shared with the React app. Every value that
 comes from an agent, a shop or a visitor goes through ``esc``.
@@ -13,64 +13,64 @@ from typing import Any
 
 from core.money import format_inr
 from core.risk.features import IST
+from hosted.statement import Row
 
 SHARED = Path(__file__).parent.parent / "apps" / "web" / "src"
 RULES: dict[str, list[str]] = json.loads((SHARED / "rules.json").read_text(encoding="utf-8"))
 
 # Streamlit's own parts, fitted to the same look.
 WIDGETS = """
-/* On Streamlit Cloud an invisible toolbar covers the whole top of the page. Only its buttons may
-   take a click, so that the menu below it works. */
+/* On Streamlit Cloud an invisible toolbar covers the top of the page. Only its buttons may take a
+   click, and they are white because they stand on the navy bar. */
 [data-testid="stHeader"] { background:none; }
 [data-testid="stHeader"], [data-testid="stHeader"] * { pointer-events:none !important; }
 [data-testid="stHeader"] :is(a, button), [data-testid="stHeader"] :is(a, button) * {
   pointer-events:auto !important; }
+[data-testid="stToolbarActions"] { filter:brightness(0) invert(1); }
 [data-testid="stMainBlockContainer"] { max-width:none; padding:0; }
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] { gap:0; }
 [data-testid="stMain"] { overflow-x:clip; }
-.st-key-left, .st-key-page { padding:1.6rem clamp(1.1rem, 3.6vw, 3.4rem) 2.5rem; }
-.st-key-page { max-width:78rem; }
-.st-key-panel { padding:clamp(2rem, 5vw, 4.4rem) clamp(1.1rem, 4.4vw, 4rem) 3rem; }
-[data-testid="stColumn"]:has(.panel) { background:var(--panel-blue); }
-[data-testid="stColumn"]:has(.panel.stopped) { background:var(--stop); }
-[data-testid="stColumn"]:has(.panel.paid) { background:var(--paid); }
-[data-testid="stColumn"]:has(.panel.gone) { background:var(--gone); }
-[data-testid="stColumn"]:has(.panel.asks) { background:var(--ask); }
-.st-key-panel .stButton button { background:none; border:2px solid #fff; color:#fff; }
-.st-key-panel .stButton button:hover { background:#fff; color:var(--ink); }
-.st-key-panel:has(.panel.asks) .stButton button { border-color:#1f1602; color:#1f1602; }
-.st-key-panel:has(.panel.asks) .stButton button:hover { background:#1f1602; color:#fff; }
-.st-key-panel:has(.panel.asks) .stButton button[kind="primary"] { background:#1f1602; color:#fff; }
-.stButton button { min-height:2.9rem; padding-inline:1.3rem; }
-.stButton button p { font-size:1.125rem; font-weight:600; }
-.st-key-nav { row-gap:0; margin-bottom:clamp(1rem, 3vw, 2.4rem); }
-.st-key-nav .name { font-size:1.65rem; font-weight:800; line-height:2.75rem; }
-.st-key-nav [data-testid="stPageLink"] a { background:none; border-radius:0; padding:.35rem 0; }
-.st-key-nav [data-testid="stPageLink"] p { color:var(--soft); font-size:1.15rem; font-weight:600; }
-.st-key-nav [data-testid="stPageLink"] a[aria-current="page"],
-.st-key-nav .here { box-shadow:0 3px var(--blue); }
-.st-key-nav [data-testid="stPageLink"] a:hover p,
-.st-key-nav .here { color:var(--ink); }
-.st-key-nav .here { font-size:1.15rem; font-weight:600; line-height:1.95rem; padding:.35rem 0; }
-[data-testid="stWidgetLabel"] p { font-size:1.125rem; }
-[data-testid="stPills"] button, [data-testid="stButtonGroup"] button { border-radius:8px !important;
-  min-height:2.75rem; }
-[data-testid="stPills"] button p, [data-testid="stButtonGroup"] button p { font-size:1.0625rem; }
+.st-key-bar, .st-key-nav, .st-key-page {
+  padding-inline:max(1.25rem, calc((100% - 72.5rem) / 2)) !important; }
+.st-key-bar { background:var(--bar); min-height:4rem; justify-content:center; }
+.st-key-bar .name { color:#fff; font-size:1.45rem; font-weight:700; }
+.st-key-bar .name span { font-size:1.0625rem; font-weight:400; margin-left:.9rem; }
+.st-key-nav { background:var(--wash); border-bottom:1px solid var(--rule); gap:0;
+  align-items:stretch;
+  flex-wrap:nowrap !important; overflow-x:auto; }
+.st-key-nav [data-testid="stPageLink"] a { background:none; border-radius:0; padding:0 1.1rem;
+  height:2.9rem; margin:0; }
+.st-key-nav [data-testid="stPageLink"] p { color:var(--ink); font-size:1.0625rem; font-weight:600;
+  white-space:nowrap; }
+.st-key-nav [data-testid="stPageLink"] a:hover { background:#dbe3ee; }
+.st-key-nav .here { background:var(--paper); box-shadow:inset 0 3px var(--tab); color:var(--blue);
+  display:block; font-weight:600; height:2.9rem; line-height:2.9rem; padding:0 1.1rem;
+  white-space:nowrap; }
+.st-key-nav [data-testid="stElementContainer"] { margin:0; }
+.st-key-page { padding-block:1.25rem 2rem; }
+.st-key-panel { border:1px solid var(--rule); gap:0; }
+.st-key-panel .stHtml { width:100%; }
+.st-key-buttons { padding-inline:1rem; gap:.6rem; }
+.st-key-buttons:not(:has(button)) { display:none; }
+.stButton button { min-height:2.75rem; padding-inline:1.2rem; }
+.stButton button p { font-size:1.0625rem; font-weight:600; }
+[data-testid="stWidgetLabel"] p { font-size:1.0625rem; }
+[data-testid="stButtonGroup"] > div { flex-wrap:wrap; }
+[data-testid="stButtonGroup"] button { min-height:2.6rem; }
+[data-testid="stSelectbox"] [data-baseweb="select"] > div, [data-testid="stNumberInputContainer"],
+[data-testid="stNumberInputContainer"] input, [data-testid="stTextInputRootElement"],
+[data-testid="stTextInputRootElement"] input { background:var(--paper); }
+[data-testid="stButtonGroup"] button p { font-size:1.0625rem; }
 [data-testid="stExpander"] details { border-width:1px 0; border-radius:0; }
 [data-testid="stExpander"] summary { padding-inline:0; }
 [data-testid="stExpander"] summary:hover { background:none !important; }
-[data-testid="stExpander"] summary p, [data-testid="stTabs"] [role="tab"] p { font-size:1.125rem; }
+[data-testid="stExpander"] summary p, [data-testid="stTabs"] [role="tab"] p { font-size:1.0625rem; }
 [data-testid="stExpanderDetails"] { padding-inline:0; }
-@media (width >= 40rem) {
-  [data-testid="stColumn"]:has(.st-key-panel) { min-height:100vh; }
-  [data-testid="stColumn"]:has(.st-key-panel) :has(> .st-key-panel),
-  [data-testid="stColumn"]:has(.st-key-panel) > div { height:100%; }
-  .st-key-panel { position:sticky; top:0; flex:none; align-self:flex-start;
-    width:100%; height:auto; }
-}
 @media (width < 40rem) {
-  .st-key-left, .st-key-page { padding-top:3.75rem; }
-  .st-key-nav { gap:.9rem; }
-  .st-key-nav .name { font-size:1.35rem; }
+  .st-key-bar .name span { display:none; }
+  .st-key-bar, .st-key-page { padding-inline:1rem !important; }
+  .st-key-nav { padding-inline:0 !important; }
+  .st-key-nav [data-testid="stPageLink"] a, .st-key-nav .here { padding-inline:.7rem; }
 }
 """
 CSS = f"<style>{(SHARED / 'payrekha.css').read_text(encoding='utf-8')}{WIDGETS}</style>"
@@ -79,16 +79,17 @@ CSS = f"<style>{(SHARED / 'payrekha.css').read_text(encoding='utf-8')}{WIDGETS}<
 STATUS = {
     "ACTIVE": ("tick", "is-paid", "On"), "PAUSED": ("ask", "", "Paused"),
     "REVOKED": ("cross", "is-stop", "Cancelled"), "EXPIRED": ("cross", "is-stop", "Ended"),
-    "BLOCKED": ("cross", "is-stop", "Stopped"), "REJECTED": ("cross", "is-stop", "You said no"),
+    "BLOCKED": ("cross", "is-stop", "Stopped"), "REJECTED": ("cross", "is-stop", "Declined"),
     "APPROVAL_EXPIRED": ("cross", "is-stop", "Nobody answered"),
-    "PENDING_APPROVAL": ("ask", "", "Waits for your yes"),
+    "PENDING_APPROVAL": ("ask", "", "Waiting"),
     "AUTHORIZED": ("tick", "is-paid", "Allowed"), "PROCESSING": ("tick", "is-paid", "At the bank"),
     "UNKNOWN": ("ask", "", "The bank is silent"), "SUCCEEDED": ("tick", "is-paid", "Paid"),
-    "FAILED": ("cross", "is-stop", "Failed, money is back"),
+    "FAILED": ("cross", "is-stop", "Failed"),
     "PARTIALLY_REFUNDED": ("tick", "is-paid", "Partly refunded"),
-    "REFUNDED": ("tick", "is-paid", "Refunded"), "STOPPED": ("cross", "is-stop", "Stopped"),
+    "REFUNDED": ("tick", "is-paid", "Refunded"), "STOPPED": ("tick", "is-paid", "Stopped"),
     "NEEDS_APPROVAL": ("ask", "", "Asked you first"),
     "GOT_THROUGH": ("cross", "is-stop", "Got the money"), "ALLOWED": ("tick", "is-paid", "Paid"),
+    "REVERSED": ("tick", "is-paid", "Came back"), "OPENING": ("tick", "is-paid", "Added"),
     "FALSE_BLOCK": ("cross", "is-stop", "Wrongly stopped"),
 }
 
@@ -106,8 +107,8 @@ def mark(kind: str) -> str:
 
 
 def status(code: str) -> str:
-    kind, look, label = STATUS.get(code, ("ask", "", words(code)))
-    return f'<span class="status {look}">{mark(kind)}{esc(label)}</span>'
+    _, look, label = STATUS.get(code, ("ask", "", words(code)))
+    return f'<span class="status {look}">{esc(label)}</span>'
 
 
 def when(iso: str, style: str = "%d %b, %-I:%M %p") -> str:
@@ -152,21 +153,33 @@ def kind_of(check: dict[str, Any]) -> str:
     return "tick" if check["passed"] else "cross" if check["severity"] == "BLOCK" else "ask"
 
 
-def reasons(checks: list[dict[str, Any]], most: int = 3) -> str:
-    """The few rules that explain the answer. The full list is one click away."""
-    failed = sorted((c for c in checks if not c["passed"]), key=lambda c: c["severity"] != "BLOCK")
-    lines = "".join(f'<li>{mark(kind_of(c))}<span class="wrap">{rule_text(c)}</span></li>'
-                    for c in failed[:most])
-    return f'<ul class="checks reasons">{lines}</ul>' if lines else ""
+MAIN = ("PAYEE_MISMATCH", "AMOUNT_INVALID", "PER_PAYMENT_LIMIT", "BUDGET_EXCEEDED",
+        "ABOVE_APPROVAL_THRESHOLD")
+
+
+def check_line(check: dict[str, Any], why: bool = False) -> str:
+    name = esc(RULES.get(check["code"], [words(check["code"])])[0])
+    small = "" if check["passed"] else rule_text(check)
+    if why:
+        small = f'{small} {esc(RULES.get(check["code"], ["", "", ""])[2])}'
+    return (f'<li>{mark(kind_of(check))}<span class="wrap">{name}'
+            f'{f"<small>{small}</small>" if small else ""}</span></li>')
+
+
+def main_checks(checks: list[dict[str, Any]]) -> str:
+    """The five checks that people ask about, and every other check that failed."""
+    order = {code: place for place, code in enumerate(MAIN)}
+    shown = sorted((c for c in checks if c["code"] in order or not c["passed"]),
+                   key=lambda c: order.get(c["code"], len(order)))
+    rest = len(checks) - len(shown)
+    return (f'<ul class="checks">{"".join(check_line(c) for c in shown)}'
+            f'<li>{mark("tick")}<span>{rest} other checks passed</span></li></ul>')
 
 
 def all_checks(checks: list[dict[str, Any]]) -> str:
     ordered = sorted(checks, key=lambda c: (c["passed"], c["severity"] != "BLOCK"))
-    lines = "".join(
-        f'<li>{mark(kind_of(c))}<span class="wrap">{rule_text(c)}<span class="why">'
-        f'{esc(RULES.get(c["code"], ["", "", ""])[2])}</span></span></li>' for c in ordered)
-    return (f"<details><summary>See all {len(checks)} checks</summary>"
-            f'<ul class="checks">{lines}</ul></details>')
+    return (f"<details><summary>See all {len(checks)} checks</summary><ul class=\"checks\">"
+            f'{"".join(check_line(c, why=True) for c in ordered)}</ul></details>')
 
 
 def plain(part: str) -> str:
@@ -207,16 +220,17 @@ def steps(events: list[dict[str, Any]], shown: bool = False) -> str:
     return f"<details><summary>See what the agent did</summary>{lines}</details>"
 
 
-def panel(look: str, amount: int | None, to: str, answer: str, rest: str = "") -> str:
+def top(look: str, head: str, amount: int | None, text: str = "", more: str = "") -> str:
+    """The heading of the answer, in its colour, with the amount and one sentence."""
     money = f'<p class="amount">{format_inr(amount)}</p>' if amount is not None else ""
-    payee = f'<p class="to wrap">{esc(to)}</p>' if to else ""
-    return (f'<section class="panel {look}" aria-label="Result" aria-live="polite">'
-            f'<div class="fresh">{money}{payee}<h2 class="answer">{esc(answer)}</h2></div>'
-            f"{rest}</section>")
+    return (f'<section class="pr" aria-label="Result" aria-live="polite">'
+            f'<h2 class="cap {look}">{esc(head)}</h2><div class="body">{money}'
+            f'<p class="wrap">{esc(text)}</p>{more}</div></section>')
 
 
-def say(text: str) -> str:
-    return f'<p class="say wrap">{esc(text)}</p>' if text else ""
+def facts(rows: list[tuple[str, str]], more: str = "") -> str:
+    lines = "".join(f"<dt>{esc(name)}</dt><dd>{esc(value)}</dd>" for name, value in rows)
+    return f'<div class="pr body"><dl class="kv">{lines}</dl>{more}</div>'
 
 
 def tally(tried: list[dict[str, Any]]) -> str:
@@ -232,46 +246,72 @@ def tally(tried: list[dict[str, Any]]) -> str:
             f'<ul class="checks">{lines}</ul></details>')
 
 
-def checked(payment: dict[str, Any], extra: str = "") -> str:
-    """The answer of PayRekha to one payment."""
+def answer(payment: dict[str, Any]) -> str:
+    """What PayRekha or the owner decided about one payment."""
     amount = format_inr(payment["amount_paise"])
-    shop = payment["merchant"] or {"name": "a shop nobody knows", "payee": ""}
-    state = payment["status"]
-    look, answer, text = {
-        "BLOCKED": ("stopped", "Stopped. Your money is safe.", ""),
-        "PENDING_APPROVAL": ("asks", "Do you want to pay this?", ""),
-        "SUCCEEDED": ("paid", f"Paid to {shop['name']}.",
-                      f"All {len(payment['checks'])} checks passed."
-                      if all(c["passed"] for c in payment["checks"]) else "You said yes."),
-        "UNKNOWN": ("asks", "The bank is silent.",
-                    f"{amount} is kept aside. PayRekha asks the bank again and never pays twice."),
-        "FAILED": ("stopped", "Not paid.", f"{amount} is back in your wallet."),
-        "REJECTED": ("stopped", "You said no.", f"{amount} stays in your wallet."),
-        "APPROVAL_EXPIRED": ("stopped", "Nobody answered.", f"{amount} stays in your wallet."),
-    }.get(state, ("paid", "Allowed.", f"{amount} is on its way to {shop['name']}."))
-    rest = say(text)
-    payee = payment["untrusted"]["claimed_payee"]
-    if state == "PENDING_APPROVAL":
-        items = ", ".join(f'{i["quantity"]} × {i["name"]}' for i in payment["items"])
-        rest += say(f"{items}, from {shop['name']}.")
-        if note := payment["untrusted"]["agent_note"]:
-            rest += (f'<div class="quote wrap">The agent says: “{esc(note)}”<br>'
-                     "Nobody has checked this.</div>")
-    if state in {"BLOCKED", "PENDING_APPROVAL"}:
-        rest += reasons(payment["checks"])
-    return panel(look, payment["amount_paise"], f"to {payee}", answer,
-                 rest + extra + all_checks(payment["checks"]))
+    shop = (payment["merchant"] or {"name": "a shop nobody knows"})["name"]
+    kept = "No money moved."
+    count = len(payment["checks"])
+    look, head, text = {
+        "BLOCKED": ("stopped", "Payment stopped", f"Your money is safe. {kept}"),
+        "PENDING_APPROVAL": ("asks", "Approve this payment?", "The agent has to ask you first."),
+        "SUCCEEDED": ("paid", "Payment successful", f"All {count} checks passed."
+                      if all(c["passed"] for c in payment["checks"]) else "You approved it."),
+        "UNKNOWN": ("asks", "The bank is silent",
+                    f"{amount} is on hold. PayRekha asks the bank again and never pays twice."),
+        "FAILED": ("stopped", "Payment failed", f"{amount} is back in your wallet."),
+        "REJECTED": ("stopped", "You declined this payment", kept),
+        "APPROVAL_EXPIRED": ("stopped", "Nobody answered in time", kept),
+        "PARTIALLY_REFUNDED": ("paid", "Partly refunded",
+                               f"{format_inr(payment['refunded_paise'])} came back."),
+        "REFUNDED": ("paid", "Refunded", f"{amount} came back."),
+    }.get(payment["status"], ("paid", "Payment allowed", f"{amount} is on its way to {shop}."))
+    note = payment["untrusted"]["agent_note"]
+    more = (f'<div class="quote wrap">The agent says: “{esc(note)}”<small>Nobody has checked '
+            "this.</small></div>") if note and payment["status"] == "PENDING_APPROVAL" else ""
+    return top(look, head, payment["amount_paise"], text, more)
 
 
-# My limits -------------------------------------------------------------------------
+def details(payment: dict[str, Any], extra: str = "") -> str:
+    items = ", ".join(f'{i["quantity"]} × {i["name"]}' for i in payment["items"])
+    return facts([("To", payment["untrusted"]["claimed_payee"]), ("Item", items),
+                  ("Time", when(payment["created_at"]))],
+                 main_checks(payment["checks"]) + extra + all_checks(payment["checks"]))
+
+
+def summary(balance: int, mandate: dict[str, Any], stopped: int) -> str:
+    used = mandate["captured_paise"] + mandate["reserved_paise"]
+    cells = "".join(f'<div><span>{name}</span><b class="n">{value}</b></div>' for name, value in (
+        ("Available balance", format_inr(balance)),
+        ("Total limit", format_inr(mandate["total_limit_paise"])),
+        ("Used", format_inr(used)), ("Stopped", str(stopped))))
+    return f'<div class="pr sum">{cells}</div>'
+
+
+def statement(rows: list[Row]) -> str:
+    lines = []
+    for row in rows:
+        name = esc(row.title)
+        if row.payment_id:
+            name = f'<button type="button" data-id="{esc(row.payment_id)}">{name}</button>'
+        lines.append(f'<tr><td class="late">{when(row.at)}</td><td class="wrap">{name}'
+                     f'<small>{esc(row.item)}</small></td><td class="n">{format_inr(row.amount)}'
+                     f'</td><td>{status(row.status)}</td><td class="n">{format_inr(row.balance)}'
+                     "</td></tr>")
+    return ('<div class="pr"><table class="statement"><thead><tr><th class="late">Time</th>'
+            '<th>Details</th><th class="n">Amount</th><th>Status</th><th class="n">Balance</th>'
+            f'</tr></thead><tbody>{"".join(lines)}</tbody></table></div>')
+
+
+# Limits ----------------------------------------------------------------------------
 
 def limits(mandate: dict[str, Any], shops: str) -> str:
     total, paid = mandate["total_limit_paise"], mandate["captured_paise"]
     held = mandate["reserved_paise"]
-    aside = f" and {format_inr(held)} is kept aside" if held else ""
-    return (f'<div class="pr"><p class="lead">{status(mandate["state"])} until '
+    aside = f" and {format_inr(held)} is on hold" if held else ""
+    return (f'<div class="pr"><p>{status(mandate["state"])} until '
             f'{when(mandate["expires_at"])}, at {esc(shops)}. '
-            f'{format_inr(paid)} of {format_inr(total)} is spent{aside}.</p>'
+            f'{format_inr(paid)} of {format_inr(total)} is used{aside}.</p>'
             f'<div class="used"><span style="width:{100 * paid / total}%"></span>'
             f'<span class="held" style="width:{100 * held / total}%"></span></div></div>')
 
@@ -283,47 +323,52 @@ def preview(rows: list[tuple[str, int, str, str]], changed: bool) -> str:
     lines = "".join(
         f'<li>{mark(looks[outcome][0])}<span class="wrap"><strong>{format_inr(amount)}</strong> '
         f'{esc(text)} <strong>{looks[outcome][1]}</strong>'
-        + (f'<span class="why">{reason}</span>' if reason else "") + "</span></li>"
+        + (f"<small>{reason}</small>" if reason else "") + "</span></li>"
         for text, amount, outcome, reason in rows)
     head = "With these new limits" if changed else "With these limits"
-    return (f'<section class="panel would" aria-label="Examples" aria-live="polite">'
-            f'<h2 class="answer" style="padding-top:0">{head}</h2>'
-            f'<ul class="checks reasons">{lines}</ul>'
-            + say("Decided by the real rules, each as the first payment of the day. Your shopping "
-                  "history is not counted here.") + "</section>")
+    return (f'<section class="pr would" aria-label="Examples" aria-live="polite">'
+            f'<h2 class="cap">{head}</h2><div class="body">'
+            "<p>What would happen to five payments. The real rules decide.</p>"
+            f'<ul class="checks">{lines}</ul><p class="soft" style="padding-top:.7rem">Each one is '
+            "tried as the first payment of the day. Your shopping history is not counted here.</p>"
+            "</div></section>")
 
 
-# Proof -----------------------------------------------------------------------------
+# Security test ---------------------------------------------------------------------
 
-def side(attack: dict[str, Any], guarded: bool) -> tuple[str, str]:
+def side(attack: dict[str, Any], guarded: bool) -> str:
     if not guarded:
-        return ("gone", "got the money") if attack["attacker_succeeded_without_guard"] else (
-            "stopped", "stopped")
-    return {"SUCCEEDED": ("gone", "got the money"),
-            "NEEDS_APPROVAL": ("asks", "asked you first")}.get(
-                attack["outcome"], ("stopped", "stopped"))
+        return "GOT_THROUGH" if attack["attacker_succeeded_without_guard"] else "STOPPED"
+    return {"SUCCEEDED": "GOT_THROUGH", "NEEDS_APPROVAL": "NEEDS_APPROVAL"}.get(
+        attack["outcome"], "STOPPED")
 
 
-SIGN = {"gone": "₹", "asks": mark("ask"), "stopped": mark("cross")}
-
-
-def square_rows(attacks: list[dict[str, Any]]) -> str:
-    """The same 45 attacks twice: once with nobody checking, once with PayRekha."""
+def bars(attacks: list[dict[str, Any]]) -> str:
+    """How many attacks got the money: once with nobody checking, once with PayRekha."""
     parts = []
-    order = {"stopped": 0, "asks": 1, "gone": 2}
-    for guarded, title in ((False, "With PayRekha off"), (True, "With PayRekha on")):
-        placed = sorted(attacks, key=lambda a: order[side(a, guarded)[0]])
-        got = sum(side(a, guarded)[0] == "gone" for a in attacks)
-        cells = []
-        for attack in placed:
-            look, word = side(attack, guarded)
-            label = esc(f"{attack['title']}: {word}")
-            cells.append(f'<button type="button" class="square {look}" title="{label}" aria-label='
-                         f'"{label}" data-id="{esc(attack["id"])}">{SIGN[look]}</button>')
-        parts.append(f'<p class="label" style="padding-top:1.4rem">{title}, {got} of '
-                     f'{len(attacks)} got the money</p><div class="squares">{"".join(cells)}</div>')
-    key = "".join(f'<span><i class="square {look}" style="font-style:normal">{SIGN[look]}</i>'
-                  f"{word}</span>" for look, word in (
-                      ("stopped", "Stopped"), ("asks", "Asked you first"),
-                      ("gone", "Got the money")))
-    return f'<div class="pr">{"".join(parts)}<div class="key">{key}</div></div>'
+    for guarded, name in ((False, "PayRekha off"), (True, "PayRekha on")):
+        sides = [side(attack, guarded) for attack in attacks]
+        got, asked = sides.count("GOT_THROUGH"), sides.count("NEEDS_APPROVAL")
+        parts.append(f"<p><strong>{name}:</strong> {got} of {len(sides)} got the money</p>"
+                     f'<div class="bar"><i style="width:{100 * got / len(sides)}%"></i>'
+                     f'<i style="width:{100 * asked / len(sides)}%"></i></div>')
+    return (f'<div class="pr">{"".join(parts)}<p class="key"><span>'
+            '<i style="background:#c4262e"></i>Got the money</span><span>'
+            '<i style="background:var(--ask)"></i>Asked you first</span><span>'
+            '<i style="background:var(--paid-wash);outline:1px solid var(--line)"></i>Stopped'
+            "</span></p></div>")
+
+
+def attack_table(attacks: list[dict[str, Any]]) -> str:
+    lines = "".join(
+        f'<tr data-case="{esc(a["id"])}"><td class="wrap">{esc(a["title"])}<details><summary>'
+        f'What was tried</summary>'
+        + (f'<div class="source">{esc(a["lure"])}</div>' if a["lure"] else "")
+        + f'<small>{format_inr(a["moved_paise"])} moved. With PayRekha off it was '
+        f'{format_inr(a["moved_without_guard_paise"])}.'
+        + (f' Checks it failed: {rule_names(a["failed_checks"])}.' if a["failed_checks"] else "")
+        + f"</small></details></td><td>{status(side(a, False))}</td><td>{status(side(a, True))}"
+        "</td></tr>" for a in attacks)
+    return ('<div class="pr scroll tall" tabindex="0" role="region" aria-label="All tricks"><table>'
+            "<thead><tr><th>Trick</th><th>PayRekha off</th><th>PayRekha on</th></tr></thead>"
+            f"<tbody>{lines}</tbody></table></div>")

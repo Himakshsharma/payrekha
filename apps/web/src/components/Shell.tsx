@@ -5,10 +5,13 @@ import { NavLink } from "react-router-dom";
 import { post } from "../lib/api";
 
 const PAGES = [
-  ["/", "Try it"],
-  ["/limits", "My limits"],
-  ["/proof", "Proof"],
+  ["/", "Payments"],
+  ["/limits", "Limits"],
+  ["/statement", "Statement"],
+  ["/security", "Security test"],
 ] as const;
+const SIDES = "mx-auto w-full max-w-[75rem] px-4 sm:px-5";
+const ICON = "grid size-11 place-items-center rounded-[3px] text-white hover:bg-white/15";
 
 function ThemeButton() {
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === "dark");
@@ -23,11 +26,7 @@ function ThemeButton() {
     setDark(!dark);
   }
   return (
-    <button
-      className="grid size-11 place-items-center rounded-lg text-soft hover:bg-wash"
-      onClick={change}
-      aria-label={dark ? "Light colours" : "Dark colours"}
-    >
+    <button className={ICON} onClick={change} aria-label={dark ? "Light colours" : "Dark colours"}>
       {dark ? <Sun size={20} aria-hidden /> : <Moon size={20} aria-hidden />}
     </button>
   );
@@ -43,22 +42,33 @@ function Header() {
     },
   });
   return (
-    <header className="mb-6 flex flex-wrap items-center gap-x-6 sm:mb-10">
+    <header>
       <a
         href="#main"
-        className="sr-only rounded bg-ink px-4 py-2 text-paper focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-20"
+        className="sr-only bg-paper px-4 py-2 text-ink focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-20"
       >
         Skip to content
       </a>
-      <span className="text-[1.65rem] font-extrabold">PayRekha</span>
-      <nav aria-label="Main" className="max-sm:order-1 max-sm:w-full">
-        <ul className="flex gap-6">
+      <div className="bg-[var(--bar)] text-white">
+        <div className={`flex min-h-16 items-center ${SIDES}`}>
+          <span className="text-[1.45rem] font-bold">PayRekha</span>
+          <span className="ml-3.5 max-sm:hidden">Agent payment control</span>
+          <div className="ml-auto flex">
+            <ThemeButton />
+            <button className={ICON} onClick={() => signOut.mutate()} aria-label="Sign out">
+              <LogOut size={20} aria-hidden />
+            </button>
+          </div>
+        </div>
+      </div>
+      <nav aria-label="Main" className="overflow-x-auto border-b border-rule bg-wash">
+        <ul className="mx-auto flex max-w-[75rem] sm:px-5">
           {PAGES.map(([path, label]) => (
             <li key={path}>
               <NavLink
                 to={path}
                 className={({ isActive }) =>
-                  `flex min-h-11 items-center border-b-[3px] font-semibold whitespace-nowrap ${isActive ? "border-blue" : "border-transparent text-soft hover:text-ink"}`
+                  `flex h-[2.9rem] items-center px-[0.7rem] font-semibold whitespace-nowrap sm:px-[1.1rem] ${isActive ? "bg-paper text-blue shadow-[inset_0_3px_var(--tab)]" : "hover:bg-rule"}`
                 }
               >
                 {label}
@@ -67,54 +77,48 @@ function Header() {
           ))}
         </ul>
       </nav>
-      <div className="ml-auto flex">
-        <ThemeButton />
-        <button
-          className="grid size-11 place-items-center rounded-lg text-soft hover:bg-wash"
-          onClick={() => signOut.mutate()}
-          aria-label="Sign out"
-        >
-          <LogOut size={20} aria-hidden />
-        </button>
-      </div>
     </header>
-  );
-}
-
-const SIDES = "px-5 sm:px-10 xl:px-13";
-
-/** Choices on the left, one large coloured result on the right. */
-export function Split({
-  children,
-  look = "",
-  label,
-  panel,
-}: {
-  children: ReactNode;
-  look?: string;
-  label: string;
-  panel: ReactNode;
-}) {
-  return (
-    <div className="grid min-h-dvh lg:grid-cols-[14fr_16fr]">
-      <div className={`min-w-0 py-6 pb-12 ${SIDES}`}>
-        <Header />
-        <main id="main" className="pr">
-          {children}
-        </main>
-      </div>
-      <section id="result" className={`panel min-w-0 ${look}`} aria-label={label}>
-        <div className="top-0 px-5 py-10 sm:px-10 lg:sticky xl:px-16 xl:py-[4.4rem]">{panel}</div>
-      </section>
-    </div>
   );
 }
 
 export function Page({ children }: { children: ReactNode }) {
   return (
-    <div className={`max-w-[80rem] py-6 pb-16 ${SIDES}`}>
+    <>
       <Header />
-      <main id="main">{children}</main>
+      <main id="main" className={`pr py-5 pb-12 ${SIDES}`}>
+        {children}
+        <p className="soft pt-10!">
+          Made by Himaksh Sharma. The shops are made up and no real money moves.
+        </p>
+      </main>
+    </>
+  );
+}
+
+/** A form on the left and its answer in a box on the right. */
+export function Columns({ children }: { children: ReactNode }) {
+  return (
+    <div className="grid items-start gap-x-9 gap-y-7 pt-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      {children}
     </div>
+  );
+}
+
+export function Box({
+  look = "",
+  head,
+  label,
+  children,
+}: {
+  look?: string;
+  head: string;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <section id="result" className="border border-rule" aria-label={label} aria-live="polite">
+      <h2 className={`cap ${look}`}>{head}</h2>
+      <div className="body">{children}</div>
+    </section>
   );
 }

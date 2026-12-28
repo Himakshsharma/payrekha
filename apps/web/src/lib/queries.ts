@@ -26,7 +26,7 @@ export const usePayment = (id: string | null) =>
 export const useApprovals = () =>
   useQuery({ queryKey: ["approvals"], queryFn: () => get<Approval[]>("/approvals") });
 export const useLedger = () =>
-  useQuery({ queryKey: ["ledger"], queryFn: () => get<Ledger>("/ledger/entries?limit=60") });
+  useQuery({ queryKey: ["ledger"], queryFn: () => get<Ledger>("/ledger/entries?limit=200") });
 export const useAttackRun = () =>
   useQuery({
     queryKey: ["attack-run"],

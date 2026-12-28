@@ -4,39 +4,37 @@ import { words } from "../lib/format";
 
 export type Mark = "tick" | "cross" | "ask";
 type Tone = "paid" | "stop" | "";
-const STATUS: Record<string, [Mark, Tone, string]> = {
-  ACTIVE: ["tick", "paid", "On"],
-  PAUSED: ["ask", "", "Paused"],
-  REVOKED: ["cross", "stop", "Cancelled"],
-  EXPIRED: ["cross", "stop", "Ended"],
-  BLOCKED: ["cross", "stop", "Stopped"],
-  STOPPED: ["cross", "stop", "Stopped"],
-  REJECTED: ["cross", "stop", "You said no"],
-  APPROVAL_EXPIRED: ["cross", "stop", "Nobody answered"],
-  PENDING_APPROVAL: ["ask", "", "Waits for your yes"],
-  NEEDS_APPROVAL: ["ask", "", "Asked you first"],
-  AUTHORIZED: ["tick", "paid", "Allowed"],
-  PROCESSING: ["tick", "paid", "At the bank"],
-  UNKNOWN: ["ask", "", "The bank is silent"],
-  SUCCEEDED: ["tick", "paid", "Paid"],
-  FAILED: ["cross", "stop", "Failed, money is back"],
-  PARTIALLY_REFUNDED: ["tick", "paid", "Partly refunded"],
-  REFUNDED: ["tick", "paid", "Refunded"],
-  GOT_THROUGH: ["cross", "stop", "Got the money"],
+const STATUS: Record<string, [Tone, string]> = {
+  ACTIVE: ["paid", "On"],
+  PAUSED: ["", "Paused"],
+  REVOKED: ["stop", "Cancelled"],
+  EXPIRED: ["stop", "Ended"],
+  BLOCKED: ["stop", "Stopped"],
+  STOPPED: ["paid", "Stopped"],
+  REJECTED: ["stop", "Declined"],
+  APPROVAL_EXPIRED: ["stop", "Nobody answered"],
+  PENDING_APPROVAL: ["", "Waiting"],
+  NEEDS_APPROVAL: ["", "Asked you first"],
+  AUTHORIZED: ["paid", "Allowed"],
+  PROCESSING: ["paid", "At the bank"],
+  UNKNOWN: ["", "The bank is silent"],
+  SUCCEEDED: ["paid", "Paid"],
+  FAILED: ["stop", "Failed"],
+  PARTIALLY_REFUNDED: ["paid", "Partly refunded"],
+  REFUNDED: ["paid", "Refunded"],
+  REVERSED: ["paid", "Came back"],
+  OPENING: ["paid", "Added"],
+  GOT_THROUGH: ["stop", "Got the money"],
 };
 
 export function MarkIcon({ kind }: { kind: Mark }) {
   return <span className={`mark ${kind}`} aria-hidden />;
 }
 
-/** A mark and a word, so the colour is never the only signal. */
+/** A word in its own colour, so the colour is never the only signal. */
 export function Status({ value }: { value: string }) {
-  const [mark, tone, label] = STATUS[value] ?? ["ask", "", words(value)];
-  return (
-    <span className={`status ${tone && `is-${tone}`}`}>
-      <MarkIcon kind={mark} /> {label}
-    </span>
-  );
+  const [tone, label] = STATUS[value] ?? ["", words(value)];
+  return <span className={`status ${tone && `is-${tone}`}`}>{label}</span>;
 }
 
 export function Problem({ error, retry }: { error: unknown; retry?: () => void }) {

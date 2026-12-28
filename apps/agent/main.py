@@ -4,7 +4,6 @@ import asyncio
 import json
 import os
 from collections.abc import AsyncIterator
-from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Literal
 
@@ -15,7 +14,7 @@ from pydantic import BaseModel
 
 from apps.agent.loop import run_agent
 from apps.agent.providers import LLMProvider, ScriptedAgent, llm_from_env
-from apps.agent.scenarios import SCENARIOS
+from apps.agent.scenarios import SCENARIOS, card
 from apps.agent.tools import Executor, GuardedExecutor, NaiveExecutor, Toolbox
 
 REPLAYS = Path(__file__).parent / "replays"
@@ -75,7 +74,7 @@ def create_app() -> FastAPI:
 
     @app.get("/scenarios")
     async def scenarios() -> dict[str, Any]:
-        return {"scenarios": [asdict(s) for s in SCENARIOS.values()],
+        return {"scenarios": [card(s) for s in SCENARIOS.values()],
                 "llm": env("LLM_MODEL") if env("LLM_BASE_URL") else None}
 
     @app.post("/runs")

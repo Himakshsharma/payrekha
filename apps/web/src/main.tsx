@@ -7,8 +7,9 @@ import { ApiError, get, rememberCsrf, type User } from "./lib/api";
 import { EventsProvider } from "./lib/events";
 import { Limits } from "./pages/Limits";
 import { Login } from "./pages/Login";
-import { Proof } from "./pages/Proof";
-import { TryIt } from "./pages/TryIt";
+import { Payments } from "./pages/Payments";
+import { Security } from "./pages/Security";
+import { Statement } from "./pages/Statement";
 import "./styles.css";
 
 const client = new QueryClient({
@@ -50,9 +51,10 @@ function App() {
     <EventsProvider>
       <BrowserRouter>
         <Routes>
-          <Route index element={<TryIt />} />
+          <Route index element={<Payments />} />
           <Route path="limits" element={<Limits />} />
-          <Route path="proof" element={<Proof />} />
+          <Route path="statement" element={<Statement />} />
+          <Route path="security" element={<Security />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

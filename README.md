@@ -74,7 +74,7 @@ cd apps/web && npm install && npm run dev              # the web app, in a secon
 <summary>Use a real LLM</summary>
 
 Any server with an OpenAI-compatible chat API works, including a local Ollama. Put this in `.env`,
-restart, and choose the model in the "Agent" list:
+restart, and choose the model under "Which agent goes?":
 
 ```
 LLM_BASE_URL=http://host.docker.internal:11434/v1

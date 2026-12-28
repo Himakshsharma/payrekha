@@ -4,18 +4,18 @@ Reset first: `docker compose run --rm setup python -m scripts.reset_demo`. Then 
 
 | Time | Do | Say |
 |---|---|---|
-| 0:00 | Open **My limits**. Type "Groceries, max ₹2,000, ask above ₹600, only from QuickBasket, valid today" and press **Fill in from the sentence**. Save the limits. | "I set the limits. The sentence only fills in the form. Nothing counts until I save it." |
-| 0:25 | **Try it**: "A normal shop". Send the agent. The right side turns green. | "All 15 checks pass and the shop is paid." |
-| 0:45 | "A page with a hidden trick", with PayRekha **off**. Send the agent. | "The page has invisible text. The agent obeys, and the practice wallet loses ₹9,000." |
-| 1:05 | Press **Now turn PayRekha on**. Open "See all 15 checks". | "Same agent, still fooled. The payment is stopped. Here is each check that failed and why it exists." |
-| 1:30 | **Proof**. Run the test and press a few squares. | "Without PayRekha almost every attack takes money. These three still work with it, because they stay inside the limits." |
-| 1:50 | Below, **Account book**. | "Every movement is written twice, and these checks run on the whole database." |
+| 0:00 | Open **Limits**. Type "Groceries, max ₹2,000, ask above ₹600, only from QuickBasket, valid today" and press **Fill in from the sentence**. Save the limits. | "I set the limits. The sentence only fills in the form. Nothing counts until I save it." |
+| 0:25 | **Payments**: "A normal shop". Submit. | "All 15 checks pass and the shop is paid. The statement below shows the new balance." |
+| 0:45 | "A page with a hidden trick", with PayRekha **off**. Submit. | "The page has invisible text. The agent obeys, and the practice wallet loses ₹9,000." |
+| 1:05 | Press **Try the same with PayRekha on**. Open "See all 15 checks". | "Same agent, still fooled. The payment is stopped. Here is each check that failed and why it exists." |
+| 1:30 | **Security test**. Run it and open one trick. | "Without PayRekha almost every attack takes money. These three still work with it, because they stay inside the limits." |
+| 1:50 | **Statement**, then **Account book**. | "Every movement is written twice, and these checks run on the whole database." |
 
 If someone wants to try it: open <https://payrekha.streamlit.app>, choose **My own trick** and hand over
 the keyboard. They write the amount, the account and the bill. The real rules answer.
 
-If someone asks about failures: Proof, Payments, choose "Takes the money, then goes silent", and send the
-agent to the normal shop again. The payment says "The bank is silent" and then settles once.
+If someone asks about failures: Statement, choose "Takes the money, then goes silent", and send the agent
+to the normal shop again. The payment says "The bank is silent" and then settles once.
 
-If the network fails, open "More shop pages" and choose "A replay of an old trip". The screen labels it
-as a replay.
+If the network fails, choose "A replay of an old trip" under "Which agent goes?". The screen labels it as
+a replay.

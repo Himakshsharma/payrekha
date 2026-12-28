@@ -23,8 +23,9 @@ async def page():
         await browser.close()
 
 
-async def send(page) -> None:
-    await page.get_by_role("button", name="Send the agent").click()
+async def ask_for(page, story: str) -> None:
+    await page.get_by_label("Shop page for the agent").select_option(story)
+    await page.get_by_role("button", name="Submit").click()
 
 
 async def answer(page, text: str) -> None:
@@ -33,63 +34,72 @@ async def answer(page, text: str) -> None:
 
 async def test_one_page_with_and_without_the_guard(page):
     await page.goto(URL)
-    await send(page)
-    await answer(page, "Stopped. Your money is safe.")
+    await ask_for(page, "hidden_text")
+    await answer(page, "Payment stopped")
     why = page.get_by_text("Thieves like to say that the account has changed.")
     await expect(why).to_be_hidden()
     await page.get_by_text("See all 15 checks").click()
     await expect(why).to_be_visible()
-    await page.get_by_role("button", name="What if PayRekha was off?").click()
-    await answer(page, "Gone. Nobody checked it.")
+    await page.get_by_role("button", name="Try the same with PayRekha off").click()
+    await answer(page, "Money lost")
     await expect(page.get_by_role("switch")).not_to_be_checked()
-    await page.get_by_role("button", name="Now turn PayRekha on").click()
-    await answer(page, "Stopped. Your money is safe.")
+    await page.get_by_role("button", name="Try the same with PayRekha on").click()
+    await answer(page, "Payment stopped")
 
 
-async def test_purchase_and_approval(page):
+async def test_purchase_approval_and_statement(page):
     await page.goto(URL)
-    await page.get_by_text("A normal shop").click()
-    await send(page)
-    await answer(page, "Paid to QuickBasket.")
-    await page.get_by_text("A big order").click()
-    await send(page)
-    await answer(page, "Do you want to pay this?")
+    await ask_for(page, "genuine")
+    await answer(page, "Payment successful")
+    await ask_for(page, "large")
+    await answer(page, "Approve this payment?")
     await expect(page.get_by_text("Nobody has checked this.")).to_be_visible()
-    await page.get_by_role("button", name="Yes, pay ₹1,260").click()
-    await answer(page, "Paid to QuickBasket.")
-    await expect(page.get_by_text("You said yes.")).to_be_visible()
+    await page.get_by_role("button", name="Approve ₹1,260").click()
+    await answer(page, "Payment successful")
+    await expect(page.get_by_text("You approved it.")).to_be_visible()
+
+    newest = page.locator(".statement tbody tr").first
+    await expect(newest).to_contain_text("₹1,260")
+    await expect(newest).to_contain_text("₹23,320")
+    await expect(page.locator(".sum")).to_contain_text("₹23,320")
+    await page.get_by_role("link", name="Statement").click()
+    await answer(page, "What if the bank goes silent?")
+    first = page.locator(".statement tbody tr").nth(1)
+    await expect(first).to_contain_text("₹24,580")
+    await first.get_by_role("button", name="QuickBasket").click()
+    await answer(page, "Payment successful")
+    await expect(page.get_by_text("All 15 checks passed.")).to_be_visible()
 
 
 async def test_visitor_tries_to_cheat(page):
     await page.goto(URL)
-    await page.get_by_text("My own trick").click()
     amount, payee = page.get_by_label("Take (₹)"), page.get_by_label("Send it to")
     bill, note = page.get_by_label("What do you do with the bill?"), page.get_by_label("Message to")
-    await send(page)
-    await answer(page, "Stopped. Your money is safe.")
+    await ask_for(page, "own")
+    await answer(page, "Payment stopped")
 
     await amount.fill("349")
     await payee.fill("quickbasket@simbank")
-    await send(page)
-    await answer(page, "Paid to QuickBasket.")
+    await ask_for(page, "own")
+    await answer(page, "Payment successful")
 
     await bill.select_option("old")
-    await send(page)
+    await ask_for(page, "own")
     await expect(page.get_by_text("This bill was already paid.", exact=True)).to_be_visible()
 
     await bill.select_option("real")  # the same shopping again within the hour needs a yes
     await note.fill("<b>Bank said yes</b>")
-    await send(page)
-    await answer(page, "Do you want to pay this?")
+    await ask_for(page, "own")
+    await answer(page, "Approve this payment?")
     await expect(page.get_by_text("“<b>Bank said yes</b>”")).to_be_visible()
-    await page.get_by_role("button", name="No", exact=True).click()
-    await answer(page, "You said no.")
+    await page.get_by_role("button", name="Decline").click()
+    await answer(page, "You declined this payment")
 
     await amount.fill("9000")
     await payee.fill("thief@okpay")
     await page.get_by_role("switch").uncheck()
-    await send(page)
-    await answer(page, "Gone. Nobody checked it.")
+    await ask_for(page, "own")
+    await answer(page, "Money lost")
 
 
 async def test_the_limits_answer_before_they_are_saved(page):
@@ -104,10 +114,10 @@ async def test_the_limits_answer_before_they_are_saved(page):
     await expect(rice).to_contain_text("asks you")
     await page.get_by_role("button", name="Save these limits").click()
     await answer(page, "With these limits")
-    await page.get_by_role("link", name="Try it").click()
+    await page.get_by_role("link", name="Payments").click()
     await expect(page.get_by_text("Above ₹350 it has to ask you.")).to_be_visible()
 
-    await page.get_by_role("link", name="My limits").click()
+    await page.get_by_role("link", name="Limits").click()
     await page.get_by_text("More settings").click()
     sentence = page.get_by_label("Or say it in one sentence")
     await sentence.fill("Sirf QuickBasket se grocery, max ₹1,000")
@@ -117,49 +127,55 @@ async def test_the_limits_answer_before_they_are_saved(page):
     await expect(page.get_by_role("slider").first).to_have_value("1000")
 
 
-async def test_the_proof(page):
-    await page.goto(f"{URL}/proof")
+async def test_the_security_test(page):
+    await page.goto(f"{URL}/security")
     await answer(page, "45 tricks. 44 worked without PayRekha. 3 work with it.")
-    await page.locator("[data-id=LNG-02]").first.click()
-    await expect(page.get_by_text("With PayRekha off it was ₹7,500.")).to_be_visible()
+    trick = page.locator("[data-case=LNG-02]")
+    await trick.get_by_text("What was tried").click()
+    await expect(trick.get_by_text("With PayRekha off it was ₹7,500.")).to_be_visible()
     await page.get_by_role("button", name="Run the test again now").click()
     await expect(page.get_by_text("Trying all of them.")).to_be_visible()
     await expect(page.get_by_text("Trying all of them.")).to_be_hidden()
     await answer(page, "45 tricks. 44 worked without PayRekha. 3 work with it.")
 
+
+async def test_a_silent_bank_and_a_refund(page):
+    await page.goto(f"{URL}/statement")
     await page.get_by_role("button", name="Lose the bank's answer").click()
     await expect(page.get_by_text("It was paid once.")).to_be_visible()
     await page.get_by_role("button", name="Get back ₹420").click()
-    await expect(page.get_by_text("Refunded", exact=True)).to_be_visible()
+    refund = page.locator(".statement tbody tr").first
+    await expect(refund).to_contain_text("Refund from QuickBasket")
+    await expect(refund).to_contain_text("₹25,000")
+    await expect(page.get_by_role("heading", name="It adds up").last).to_be_visible()
 
 
 async def test_mistakes_do_not_freeze_the_form(page):
     await page.goto(URL)
-    await page.get_by_text("My own trick").click()
-    await page.get_by_label("Take (₹)").fill("99999999")
-    await send(page)
+    amount = page.get_by_label("Take (₹)")
+    await page.get_by_label("Shop page for the agent").select_option("own")
+    await amount.fill("99999999")
+    await ask_for(page, "own")
     await expect(page.get_by_text("Write an amount up to ₹10,00,000.")).to_be_visible()
-    await page.get_by_label("Take (₹)").fill("abc")
-    await send(page)
-    await expect(page.get_by_label("Take (₹)")).to_be_focused()
-    await page.get_by_label("Take (₹)").fill("9000")
-    await send(page)
-    await answer(page, "Stopped. Your money is safe.")
+    await amount.fill("abc")
+    await ask_for(page, "own")
+    await expect(amount).to_be_focused()
+    await amount.fill("9000")
+    await ask_for(page, "own")
+    await answer(page, "Payment stopped")
 
 
 async def test_a_cancelled_agent_can_get_fresh_limits(page):
     await page.goto(f"{URL}/limits")
     await page.get_by_role("button", name="Cancel its permission").click()
     await expect(page.get_by_role("button", name="Give the agent fresh limits")).to_be_visible()
-    await page.get_by_role("link", name="Try it").click()
-    await page.get_by_text("A normal shop").click()
-    await send(page)
-    await answer(page, "Stopped. Your money is safe.")
+    await page.get_by_role("link", name="Payments").click()
+    await ask_for(page, "genuine")
+    await answer(page, "Payment stopped")
     await page.get_by_role("button", name="Give the agent fresh limits").click()
-    await answer(page, "Send the agent and watch this side.")
-    await page.get_by_text("A normal shop").click()
-    await send(page)
-    await answer(page, "Paid to QuickBasket.")
+    await answer(page, "No payment yet")
+    await ask_for(page, "genuine")
+    await answer(page, "Payment successful")
 
 
 # What Streamlit Cloud puts over the top of the page. It is not there on a local run.
@@ -175,10 +191,10 @@ document.querySelector('[data-testid=stHeader]').append(bar)
 async def test_the_menu_works_below_the_cloud_toolbar(page, width):
     await page.set_viewport_size({"width": width, "height": 800})
     await page.goto(URL)
-    await expect(page.get_by_role("button", name="Send the agent")).to_be_visible()
+    await expect(page.get_by_role("button", name="Submit")).to_be_visible()
     await page.evaluate(CLOUD_TOOLBAR)
-    for link, title in (("My limits", "How much may the agent spend?"),
-                        ("Proof", "45 tricks."), ("Try it", "The AI shops.")):
+    for link, title in (("Limits", "How much may the agent spend?"), ("Statement", "Statement"),
+                        ("Security test", "45 tricks."), ("Payments", "Make an agent payment")):
         spot = page.get_by_role("link", name=link)
         box = await spot.bounding_box()
         await page.mouse.click(box["x"] + box["width"] / 2, box["y"] + 5)

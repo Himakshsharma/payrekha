@@ -23,18 +23,48 @@ const kindOf = (check: Check): Mark =>
 /** Hard stops first, then questions, then what is fine. */
 const rank = (check: Check) => ({ cross: 0, ask: 1, tick: 2 })[kindOf(check)];
 
-/** The few rules that explain the answer. The full list is one click away. */
-export function Reasons({ checks }: { checks: Check[] }) {
-  const failed = checks.filter((check) => !check.passed).toSorted((a, b) => rank(a) - rank(b));
-  if (failed.length === 0) return null;
+const MAIN = [
+  "PAYEE_MISMATCH",
+  "AMOUNT_INVALID",
+  "PER_PAYMENT_LIMIT",
+  "BUDGET_EXCEEDED",
+  "ABOVE_APPROVAL_THRESHOLD",
+];
+const place = (check: Check) => {
+  const at = MAIN.indexOf(check.code);
+  return at < 0 ? MAIN.length : at;
+};
+
+function Line({ check, why = false }: { check: Check; why?: boolean }) {
   return (
-    <ul className="checks reasons">
-      {failed.slice(0, 3).map((check) => (
-        <li key={check.code}>
-          <MarkIcon kind={kindOf(check)} />
-          <span className="wrap">{ruleText(check)}</span>
-        </li>
+    <li>
+      <MarkIcon kind={kindOf(check)} />
+      <span className="wrap">
+        {ruleName(check.code)}
+        {(why || !check.passed) && (
+          <small>
+            {!check.passed && ruleText(check)} {why && RULES[check.code]?.[2]}
+          </small>
+        )}
+      </span>
+    </li>
+  );
+}
+
+/** The five checks that people ask about, and every other check that failed. */
+export function MainChecks({ checks }: { checks: Check[] }) {
+  const shown = checks
+    .filter((check) => MAIN.includes(check.code) || !check.passed)
+    .toSorted((a, b) => place(a) - place(b));
+  return (
+    <ul className="checks">
+      {shown.map((check) => (
+        <Line key={check.code} check={check} />
       ))}
+      <li>
+        <MarkIcon kind="tick" />
+        {checks.length - shown.length} other checks passed
+      </li>
     </ul>
   );
 }
@@ -47,13 +77,7 @@ export function AllChecks({ checks }: { checks: Check[] }) {
         {checks
           .toSorted((a, b) => rank(a) - rank(b))
           .map((check) => (
-            <li key={check.code}>
-              <MarkIcon kind={kindOf(check)} />
-              <span className="wrap">
-                {ruleText(check)}
-                <span className="why">{RULES[check.code]?.[2]}</span>
-              </span>
-            </li>
+            <Line key={check.code} check={check} why />
           ))}
       </ul>
     </details>
