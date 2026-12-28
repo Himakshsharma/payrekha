@@ -27,7 +27,7 @@ class SignedOut(ApiProblem):
 
 
 class Visitor:
-    def __init__(self, runtime: Runtime) -> None:
+    def __init__(self, runtime: Runtime, funds: int = FUNDS_PAISE) -> None:
         email, password = f"{uuid.uuid4().hex}@visitor.local", secrets.token_urlsafe(24)
         self.agent_key = new_token("agk")
         self.agent_id = uuid.uuid4()
@@ -41,7 +41,8 @@ class Visitor:
                               key_hash=hash_token(self.agent_key)))
             await session.flush()
             await ledger.open_accounts(session, user.id)
-            await ledger.post(session, "FUNDS_ADDED", user.id, FUNDS_PAISE, memo="Demo funds")
+            if funds:
+                await ledger.post(session, "FUNDS_ADDED", user.id, funds, memo="Demo funds")
             now = datetime.now(UTC)
             await mandates.create(session, user.id, self.agent_id, mandates.Limits(
                 purpose="Groceries for today", total_limit_paise=200_000,
@@ -71,6 +72,9 @@ class Visitor:
 
     def get(self, path: str) -> Any:
         return self._send("GET", path)
+
+    def balance(self) -> int:
+        return int(self.get("/ledger/entries?limit=1")["balances"]["USER_WALLET"])
 
     def fresh_limits(self, old: dict[str, Any]) -> None:
         """The same limits again for one day, with nothing spent yet."""

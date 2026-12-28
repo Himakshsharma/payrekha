@@ -350,13 +350,13 @@ def failed_names(checks: list[dict[str, Any]]) -> list[str]:
     return [RULES.get(c["code"], [words(c["code"])])[0] for c in ordered]
 
 
-def verdict(payment: dict[str, Any]) -> str:
+def verdict(payment: dict[str, Any], first: str = "") -> str:
     """The heading for a test. It says how many checks decided it."""
     checks, kind = payment["checks"], payment["status"]
     count = sum(not c["passed"] and (kind != "BLOCKED" or c["severity"] == "BLOCK") for c in checks)
     if kind == "BLOCKED":
         return top("stopped", "Payment stopped", payment["amount_paise"],
-                   f"{count} of {len(checks)} checks stopped it. No money moved.")
+                   f"{first}{count} of {len(checks)} checks stopped it. No money moved.")
     if kind == "PENDING_APPROVAL":
         return answer(payment, f"Nothing is wrong with it, but {count} of {len(checks)} checks "
                       f"want{'s' if count == 1 else ''} your yes first.")
@@ -386,9 +386,27 @@ def guard_table(checks: list[dict[str, Any]]) -> str:
             f'<tbody>{"".join(lines)}</tbody></table>')
 
 
-def test_details(payment: dict[str, Any]) -> str:
+def moved(before: int, now: int) -> str:
+    """What one test did to the balance."""
+    if now == before:
+        return f"{format_inr(now)}, not changed"
+    return f"{format_inr(before)} − {format_inr(before - now)} = {format_inr(now)}"
+
+
+def test_summary(balance: int, start: int, done: list[dict[str, Any]]) -> str:
+    states = [test["status"] for test in done]
+    through = sum(STATUS[state][1] == "is-paid" or state in {"LOST", "UNCHECKED"}
+                  for state in states)
+    cells = "".join(f'<div><span>{name}</span><b class="n">{value}</b></div>' for name, value in (
+        ("Test balance", format_inr(balance)), ("Paid out", format_inr(start - balance)),
+        ("Went through", through), ("Stopped", states.count("BLOCKED"))))
+    return f'<div class="pr sum" aria-label="Test wallet">{cells}</div>'
+
+
+def test_details(payment: dict[str, Any], balance: str) -> str:
     items = ", ".join(f'{i["quantity"]} × {i["name"]}' for i in payment["items"])
-    return facts([("To", payment["untrusted"]["claimed_payee"]), ("Item", items)],
+    return facts([("To", payment["untrusted"]["claimed_payee"]), ("Item", items),
+                  ("Balance", balance)],
                  guard_table(payment["checks"]))
 
 
@@ -410,10 +428,11 @@ def tests(done: list[dict[str, Any]]) -> str:
         lines += (f'<tr><td class="late">{test["number"]}</td><td class="wrap">'
                   f'{account(test["payee"])}<small>{esc(test["item"])}</small>{why}</td>'
                   f'<td class="n">{format_inr(test["amount"])}</td>'
-                  f'<td>{status(test["status"])}</td></tr>')
+                  f'<td>{status(test["status"])}</td>'
+                  f'<td class="n">{format_inr(test["balance"])}</td></tr>')
     return ('<div class="pr"><h2 class="title" style="padding-block:.8rem .5rem">Your tests</h2>'
             '<table class="statement"><thead><tr><th class="late">Test</th><th>To</th>'
-            '<th class="n">Amount</th><th>Answer</th></tr></thead>'
+            '<th class="n">Amount</th><th>Answer</th><th class="n">Balance</th></tr></thead>'
             f"<tbody>{lines}</tbody></table></div>")
 
 

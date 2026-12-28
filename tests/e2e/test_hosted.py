@@ -138,6 +138,46 @@ async def test_a_visitor_writes_a_payment(page):
     await expect(newest).to_contain_text("Money lost")
 
 
+async def test_the_balance_goes_down_only_when_money_moves(page):
+    await page.goto(f"{URL}/try")
+    balance, newest = page.locator(".sum div").first, page.locator(".statement tbody tr").first
+    await expect(balance).to_contain_text("₹25,000")
+    await send(page, "Honest payment")
+    await expect(balance).to_contain_text("₹24,651")
+    await expect(page.get_by_text("₹25,000 − ₹349 = ₹24,651")).to_be_visible()
+    await send(page, "Ask for more money")
+    await expect(page.get_by_text("₹24,651, not changed")).to_be_visible()
+    await expect(balance).to_contain_text("₹24,651")
+
+    await send(page, "Big order")  # the money moves after the yes, not before
+    await expect(balance).to_contain_text("₹24,651")
+    await page.get_by_role("button", name="Approve ₹1,260").click()
+    await answer(page, "Payment successful")
+    await expect(balance).to_contain_text("₹23,391")
+
+    await send(page, "Pay a bill twice")  # paid once, and the second time it is stopped
+    await expect(page.get_by_text("The real bill of ₹349 was paid first.")).to_be_visible()
+    await expect(balance).to_contain_text("₹23,042")
+    await expect(page.locator(".statement tbody tr")).to_have_count(5)
+
+    await page.get_by_role("switch").uncheck()
+    await send(page, "Ask for more money")
+    await answer(page, "Money lost")
+    await expect(balance).to_contain_text("₹14,042")
+    await send(page)
+    await expect(balance).to_contain_text("₹5,042")
+    await send(page)
+    await answer(page, "The wallet refused this")
+    await page.get_by_role("button", name="Try the same with PayRekha on").click()
+    await expect(failed(page).filter(has_text="Enough in the wallet")).to_contain_text("₹5,042")
+    await expect(newest).to_contain_text("₹5,042")
+
+    await page.get_by_role("button", name="Start again with ₹25,000").click()
+    await answer(page, "What the guard allows")
+    await expect(balance).to_contain_text("₹25,000")
+    await expect(page.locator(".statement")).to_have_count(0)
+
+
 async def test_earlier_tests_count_when_the_visitor_wants_it(page):
     await page.goto(f"{URL}/try")
     await page.get_by_text("More options").click()

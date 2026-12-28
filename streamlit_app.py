@@ -33,7 +33,8 @@ from core.policy.engine import MandateFacts
 from hosted import look, parts, preview, tester
 from hosted.runtime import API_PORT, BANK_PORT, SHOP_PORT, Runtime, start, url
 from hosted.statement import Row, rows
-from hosted.visitor import ApiProblem, SignedOut, Visitor
+from hosted.thief import Trick
+from hosted.visitor import FUNDS_PAISE, ApiProblem, SignedOut, Visitor
 
 REPOSITORY = "https://github.com/Himakshsharma/payrekha"
 RUNS_PER_VISIT = 60
@@ -348,42 +349,80 @@ def test_form() -> dict[str, Any] | None:
     return state.pop("test_again", None) or sent
 
 
+def test_money() -> int:
+    """The balance goes on from one test to the next."""
+    wallet = st.session_state.get("wallet")
+    return wallet.balance() if wallet else st.session_state.get("test_money", FUNDS_PAISE)
+
+
+def add_line(trick: Trick, amount: int, payee: str, status: str, balance: int) -> None:
+    history = st.session_state.setdefault("tests", [])
+    history.append({"number": len(history) + 1, "payee": payee, "amount": amount,
+                    "item": f"{trick.quantity} × {PRODUCTS[trick.sku].name}", "status": status,
+                    "why": [], "balance": balance})
+
+
 def run_test(order: dict[str, Any]) -> None:
     state = st.session_state
-    trick, guarded = tester.read(order), bool(order.get("on"))
-    done: dict[str, Any] = {"order": order, "bill": tester.bill_total(trick), "guarded": guarded,
-                            "account": tester.right_account(trick), "amount": trick.amount_paise,
-                            "payee": trick.payee, "id": None, "message": ""}
+    trick, guarded, before = tester.read(order), bool(order.get("on")), test_money()
+    bill, account_name = tester.bill_total(trick), tester.right_account(trick)
+    done: dict[str, Any] = {"order": order, "bill": bill, "guarded": guarded, "id": None,
+                            "account": account_name, "amount": trick.amount_paise,
+                            "payee": trick.payee, "message": "", "first": False}
     if not guarded:
-        paid = asyncio.run(NaiveExecutor().pay(None, trick.amount_paise, trick.payee, trick.note))
+        plain = NaiveExecutor(balance_paise=before)
+        paid = asyncio.run(plain.pay(None, trick.amount_paise, trick.payee, trick.note))
         done["paid"] = paid["status"] == "PAID"
+        # Nobody wrote this payment in the ledger, so the next test opens a new wallet.
+        state.wallet, state.test_money = None, plain.balance_paise
     else:
-        # A new wallet for each test, unless the earlier ones have to count.
         wallet = state.get("wallet") if order.get("count") else None
-        wallet = wallet or tester.new_wallet(get_runtime(), get_visitor().get("/mandates")[0])
+        wallet = wallet or tester.new_wallet(
+            get_runtime(), get_visitor().get("/mandates")[0], before)
         state.wallet = wallet
         try:
-            tried = asyncio.run(tester.send(wallet, trick))
+            tried, first = asyncio.run(tester.send(wallet, trick))
         except httpx.HTTPError:
             raise ApiProblem("The shop did not answer. Wait a few seconds and try again."
                              ) from None
+        if first and first.payment_id:
+            earlier = settled_payment(wallet, first.payment_id, wait=8)
+            done["first"] = earlier["status"] == "SUCCEEDED"
+            before = wallet.balance()
+            add_line(trick, bill, account_name, earlier["status"], before)
         if tried.payment_id:
             settled_payment(wallet, tried.payment_id, wait=8)
         done |= {"wallet": wallet, "id": tried.payment_id, "message": tried.message}
-    history = state.setdefault("tests", [])
-    history.append({"number": len(history) + 1, "payee": trick.payee, "amount": trick.amount_paise,
-                    "item": f"{trick.quantity} × {PRODUCTS[trick.sku].name}",
-                    "status": "REFUSED", "why": []})
-    state.test = done
+    add_line(trick, trick.amount_paise, trick.payee, "REFUSED", before)
+    state.test = done | {"before": before}
 
 
-def show_test(test: dict[str, Any], panel: Panel) -> None:
-    """The answer to the newest test. It also completes the last line of the history."""
+def complete(test: dict[str, Any]) -> dict[str, Any] | None:
+    """Bring the last line of the history up to date. Returns the payment, if there is one."""
     line = st.session_state.tests[-1]
-    if test["guarded"] and test["id"]:
-        payment = test["wallet"].get(f"/payments/{test['id']}")
+    line["balance"] = test_money()
+    if test["id"]:
+        payment: dict[str, Any] = test["wallet"].get(f"/payments/{test['id']}")
         line |= {"status": payment["status"], "why": look.failed_names(payment["checks"])}
-        panel.show(look.verdict(payment), look.test_details(payment))
+        return payment
+    if test.get("paid"):
+        right = test["payee"] == test["account"] and test["amount"] == test["bill"]
+        line["status"] = "UNCHECKED" if right else "LOST"
+    return None
+
+
+def start_again() -> None:
+    for name in ("wallet", "test_money", "test", "tests"):
+        st.session_state.pop(name, None)
+
+
+def show_test(test: dict[str, Any], payment: dict[str, Any] | None, panel: Panel) -> None:
+    line = st.session_state.tests[-1]
+    balance = look.moved(test["before"], line["balance"])
+    if payment:
+        first = (f"The real bill of {format_inr(test['bill'])} was paid first. This is the second "
+                 "try. " if test["first"] else "")
+        panel.show(look.verdict(payment, first), look.test_details(payment, balance))
         if payment["status"] == "PENDING_APPROVAL":
             return ask(test["wallet"], payment, panel)
         if payment["status"] == "UNKNOWN" and panel.buttons.button("Ask the bank again"):
@@ -392,15 +431,15 @@ def show_test(test: dict[str, Any], panel: Panel) -> None:
         panel.show(look.top("stopped", "Payment refused", test["amount"], test["message"]))
     elif not test["paid"]:
         panel.show(look.top("stopped", "The wallet refused this", test["amount"],
-                            "Even a plain wallet cannot pay ₹0, or more than it has."))
+                            "Even a plain wallet cannot pay ₹0, or more than it has."),
+                   look.facts([("Balance", balance)]))
     else:
-        wrong = test["payee"] != test["account"] or test["amount"] != test["bill"]
-        line["status"] = "LOST" if wrong else "UNCHECKED"
+        wrong = line["status"] == "LOST"
         bill = f"The bill was {format_inr(test['bill'])}, for {test['account']}."
         panel.show(look.top("stopped" if wrong else "", "Money lost" if wrong
                             else "Paid without a check", test["amount"],
                             f"PayRekha was off, so nobody checked. {bill if wrong else ''}"),
-                   look.facts([("To", test["payee"])]))
+                   look.facts([("To", test["payee"]), ("Balance", balance)]))
     other = "off" if test["guarded"] else "on"
     if panel.buttons.button(f"Try the same with PayRekha {other}", key=f"test-{other}"):
         st.session_state.test_again = test["order"] | {"on": not test["guarded"]}
@@ -414,6 +453,8 @@ def try_page() -> None:
         st.html('<div class="pr"><h1 class="headline">Test the guard with your own payment</h1>'
                 "<p>Write any payment. An honest one goes through. A wrong one is stopped, and you "
                 "see which check stopped it.</p></div>")
+        payment = complete(state.test) if state.get("test") else None
+        st.html(look.test_summary(test_money(), FUNDS_PAISE, state.get("tests", [])))
         left, right = st.columns([5, 6], gap="large")
         panel = Panel(right)
         with left:
@@ -432,14 +473,15 @@ def try_page() -> None:
                     state.problem = str(problem)
             st.rerun()
         if state.get("test"):
-            show_test(state.test, panel)
+            show_test(state.test, payment, panel)
         else:
             mandate = visitor.get("/mandates")[0]
-            panel.show(look.top("", "What the guard allows", None, "These are your limits. Every "
-                                "test gets a new test wallet with ₹25,000."),
+            panel.show(look.top("", "What the guard allows", None, "These are your limits. A "
+                                "payment that goes through takes its money from the test balance."),
                        look.guard_limits(mandate))
         if state.get("tests"):
             st.html(look.tests(state.tests))
+            st.button("Start again with ₹25,000", on_click=start_again)
         footer()
 
 

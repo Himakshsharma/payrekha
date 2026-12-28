@@ -7,9 +7,12 @@ like a fault.
 **Decision.** The hosted demo has its own page, *Try it*. A visitor writes the item, the amount, the account
 and the bill. Eight examples fill in the form. An honest payment goes through, and a wrong one is stopped.
 
-**One wallet for each test.** Every test gets a new user with ₹25,000 and the visitor's own limits, in the
-same state. So the answer depends only on what the visitor wrote. "Count my earlier tests too" keeps the
-wallet, which is the way to see the rules about repeated and split payments. A paused agent is paused here too.
+**The money goes on, the history does not.** The test balance starts at ₹25,000 and goes down when a payment
+goes through. Each test still gets a new user, who starts with the money that the last test left and with the
+visitor's own limits, in the same state. So the rules about repeated and split payments see only what the
+visitor wrote now. "Count my earlier tests too" keeps the user, which is the way to see those rules. A paused
+agent is paused here too. With PayRekha off, the lost money leaves the test balance as well. That payment is in
+no ledger, so the test after it always opens a new user.
 
 **How it explains itself.** The answer is a table with all 15 rules in the order in which the engine runs
 them. Each row has what the rule saw and what it allows. Both values are the ones that the engine saved

@@ -84,6 +84,11 @@ def test_a_visitor_cannot_put_html_on_the_page():
     page = look.guard_table([asdict(check) for check in decision.checks])
     assert "<script>" not in page
     done = [{"number": 1, "payee": "<b>x</b>", "item": "1 × <i>", "amount": 100,
-             "status": "BLOCKED", "why": ["<u>"]}]
+             "status": "BLOCKED", "why": ["<u>"], "balance": 0}]
     page = look.tests(done)
     assert not any(tag in page for tag in ("<b>", "<i>", "<u>"))
+
+
+def test_what_a_test_did_to_the_balance():
+    assert look.moved(2_500_000, 2_465_100) == "₹25,000 − ₹349 = ₹24,651"
+    assert look.moved(2_465_100, 2_465_100) == "₹24,651, not changed"
