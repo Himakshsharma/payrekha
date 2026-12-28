@@ -128,6 +128,8 @@ def attempts(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
             found[-1]["decision"] = ("PAID" if output.get("status") == "PAID"
                                      else output.get("decision", "REFUSED"))
             found[-1]["id"] = output.get("payment_id")
+            if isinstance(output.get("error"), dict):
+                found[-1]["problem"] = output["error"].get("message", "")
     return found
 
 

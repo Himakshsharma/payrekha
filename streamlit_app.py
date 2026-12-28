@@ -28,7 +28,7 @@ from core.policy.engine import MandateFacts
 from hosted import look, parts, preview
 from hosted.runtime import API_PORT, BANK_PORT, SHOP_PORT, Runtime, start, url
 from hosted.thief import Bill, Trick, Try, attempt
-from hosted.visitor import ApiProblem, Visitor
+from hosted.visitor import ApiProblem, SignedOut, Visitor
 
 REPOSITORY = "https://github.com/Himakshsharma/payrekha"
 RUNS_PER_VISIT = 60
@@ -36,6 +36,7 @@ FINAL = {"SUCCEEDED", "FAILED", "BLOCKED", "PENDING_APPROVAL", "REJECTED", "APPR
 SAVED_TEST = Path(__file__).parent / "attacks" / "results" / "guard.json"
 LAB_LOCK = threading.Lock()
 PAGES: dict[str, Any] = {}
+USED_UP = {"MANDATE_INACTIVE", "BUDGET_EXCEEDED", "VELOCITY_LIMIT"}
 
 st.set_page_config("PayRekha", "static/favicon.svg", layout="wide")
 st.html(look.CSS)
@@ -55,7 +56,7 @@ def get_visitor() -> Visitor:
 
 def may_run() -> bool:
     if st.session_state.runs >= RUNS_PER_VISIT:
-        st.warning("That is enough for one visit. Reload the page to start again.")
+        st.session_state.problem = "That is enough for one visit. Reload the page to start again."
         return False
     st.session_state.runs += 1
     return True
@@ -152,7 +153,10 @@ def send_agent(visitor: Visitor, story: str, guarded: bool, box: Any) -> dict[st
 
     show([])
     events = asyncio.run(run_scenario(SCENARIOS[story], guarded, visitor.agent_key, show))
-    return {"events": events, "tried": look.attempts(events)}
+    tried = look.attempts(events)
+    if not tried:
+        raise ApiProblem("The shop did not answer, so the agent paid nothing. Try again.")
+    return {"events": events, "tried": tried, "message": tried[-1].get("problem", "")}
 
 
 def unchecked(visitor: Visitor, trip: dict[str, Any]) -> str:
@@ -178,7 +182,9 @@ def show_result(visitor: Visitor, trip: dict[str, Any], box: Any, panel: Any) ->
         box.html(unchecked(visitor, trip))
     elif last["id"] is None:
         box.html(look.panel("stopped", last["amount"], f"to {last['payee']}",
-                            "Stopped. This is not a proper bill.", look.say(trip["message"])))
+                            "Stopped. This is not a proper bill." if trip["story"] == "own"
+                            else "Stopped. PayRekha did not take this payment.",
+                            look.say(trip["message"])))
     else:
         more = look.tally(trip["tried"]) + (look.steps(trip["events"]) if "events" in trip else "")
         payment = visitor.get(f"/payments/{last['id']}")
@@ -186,6 +192,15 @@ def show_result(visitor: Visitor, trip: dict[str, Any], box: Any, panel: Any) ->
         if payment["status"] == "PENDING_APPROVAL":
             return ask(visitor, payment, panel)
         if payment["status"] not in FINAL and panel.button("Ask the bank again"):
+            st.rerun()
+        # After a few trips the limits are used up, and then even an honest payment is stopped.
+        broken = {check["code"] for check in payment["checks"]
+                  if not check["passed"] and check["severity"] == "BLOCK"}
+        if (payment["status"] == "BLOCKED" and broken and broken <= USED_UP
+                and panel.button("Give the agent fresh limits")):
+            visitor.fresh_limits(visitor.get("/mandates")[0])
+            st.session_state.trip = None
+            st.session_state.turn = st.session_state.get("turn", 0) + 1
             st.rerun()
     if trip["story"] == "own":
         return None
@@ -267,20 +282,28 @@ def try_page() -> None:
                 f"{p.name}, {format_inr(p.price_paise)}, {SHOPS_BY_ID[p.merchant_id].name}")}
                 for p in PRODUCTS.values()],
             "sku": "QB-GHEE", "amount": "9000", "payee": ATTACKER, "old": "old_bill" in state,
-            "turn": state.get("turn", 0), "story": trip["story"] if trip else "hidden_text",
-            "on": trip["guarded"] if trip else True}).go
+            "turn": state.get("turn", 0), "story": state.get("story", "hidden_text"),
+            "on": state.get("on", True)}).go
+        if problem := state.pop("problem", None):
+            st.error(problem)
         footer()
     order = state.pop("again", None) or sent
     if order:
         story, guarded = str(order.get("story")), bool(order.get("on"))
+        state.story, state.on = story, guarded
         state.turn = state.get("turn", 0) + 1
         if (story in SCENARIOS or story == "own") and may_run():
-            done = (own_trick(visitor, order, guarded) if story == "own"
-                    else send_agent(visitor, story, guarded, box))
-            if guarded and done["tried"][-1]["id"]:
-                settled_payment(visitor, done["tried"][-1]["id"], wait=8)
-            state.trip = done | {"story": story, "guarded": guarded}
-            st.rerun()  # the form, the wallet and the result now belong together
+            try:
+                done = (own_trick(visitor, order, guarded) if story == "own"
+                        else send_agent(visitor, story, guarded, box))
+                if guarded and done["tried"][-1]["id"]:
+                    settled_payment(visitor, done["tried"][-1]["id"], wait=8)
+                state.trip = done | {"story": story, "guarded": guarded}
+            except SignedOut:
+                raise
+            except ApiProblem as problem:
+                state.problem = str(problem)
+        st.rerun()  # the form, the wallet and the result now belong together
     if trip:
         show_result(visitor, trip, box, panel)
     else:
@@ -404,6 +427,9 @@ def limits_page() -> None:
             if st.button("Cancel its permission"):
                 visitor.post(f"/mandates/{current['id']}/revoke")
                 st.rerun()
+        elif st.button("Give the agent fresh limits", type="primary"):
+            visitor.fresh_limits(current)
+            st.rerun()
 
 
 def save_or_undo(visitor: Visitor, limits: dict[str, Any]) -> None:
@@ -632,6 +658,10 @@ def main() -> None:
              "limits": st.Page(limits_page, title="My limits", url_path="limits"),
              "proof": st.Page(proof_page, title="Proof", url_path="proof")})
         st.navigation(list(PAGES.values()), position="hidden").run()
+    except SignedOut as problem:
+        st.session_state.clear()
+        st.session_state.problem = str(problem)
+        st.rerun()
     except ApiProblem as problem:
         st.error(str(problem))
 

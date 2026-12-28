@@ -22,6 +22,10 @@ class ApiProblem(Exception):
     """A message that can be shown to the person as it is."""
 
 
+class SignedOut(ApiProblem):
+    """The page was open for longer than a session lasts."""
+
+
 class Visitor:
     def __init__(self, runtime: Runtime) -> None:
         email, password = f"{uuid.uuid4().hex}@visitor.local", secrets.token_urlsafe(24)
@@ -56,6 +60,8 @@ class Visitor:
         except httpx.HTTPError:
             raise ApiProblem(
                 "PayRekha is not answering. Wait a few seconds and try again.") from None
+        if response.status_code == 401:
+            raise SignedOut("This page was open for too long. It has started again.")
         if response.is_error:
             try:
                 raise ApiProblem(response.json()["error"]["message"])
@@ -65,6 +71,15 @@ class Visitor:
 
     def get(self, path: str) -> Any:
         return self._send("GET", path)
+
+    def fresh_limits(self, old: dict[str, Any]) -> None:
+        """The same limits again for one day, with nothing spent yet."""
+        same = ("purpose", "total_limit_paise", "per_payment_limit_paise",
+                "approval_threshold_paise", "allowed_merchants", "allowed_categories",
+                "max_payments_per_hour")
+        self.post("/mandates", {name: old[name] for name in same} | {
+            "agent_id": str(self.agent_id),
+            "expires_at": (datetime.now(UTC) + timedelta(days=1)).isoformat()})
 
     def post(self, path: str, body: Any = None, key: str | None = None) -> Any:
         headers = {"Idempotency-Key": key} if key else {}

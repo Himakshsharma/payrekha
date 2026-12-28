@@ -16,6 +16,9 @@ import {
   usePayment,
 } from "../lib/queries";
 
+/** Rules that say "nothing is left", not "this is a trick". */
+const USED_UP = new Set(["MANDATE_INACTIVE", "BUDGET_EXCEEDED", "VELOCITY_LIMIT"]);
+
 interface Attempt {
   amount: number;
   payee: string;
@@ -349,6 +352,11 @@ function Checked({
 }) {
   const { answer, text } = verdict(payment);
   const asks = payment.status === "PENDING_APPROVAL";
+  const broken = payment.checks.filter((check) => !check.passed && check.severity === "BLOCK");
+  const usedUp =
+    payment.status === "BLOCKED" &&
+    broken.length > 0 &&
+    broken.every((check) => USED_UP.has(check.code));
   return (
     <>
       <Headline
@@ -373,6 +381,13 @@ function Checked({
       )}
       {(asks || payment.status === "BLOCKED") && <Reasons checks={payment.checks} />}
       {approval && <Answer approval={approval} />}
+      {usedUp && (
+        <div className="button-line">
+          <Link className="button" to="/limits">
+            Set new limits
+          </Link>
+        </div>
+      )}
       {more}
       <AllChecks checks={payment.checks} />
     </>

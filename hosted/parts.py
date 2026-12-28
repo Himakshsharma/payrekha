@@ -92,8 +92,8 @@ export default function ({ data, parentElement, setTriggerValue }) {
     event.preventDefault()
     if (form.classList.contains('busy')) return
     const value = (name) => form.elements[name].value
-    const amount = Math.trunc(Number(value('amount').replace(/[^0-9.-]/g, '')))
-    if (chosen() === 'own' && (!Number.isFinite(amount) || value('amount').trim() === '')) {
+    const digits = value('amount').replace(/[^0-9.-]/g, ''), amount = Math.trunc(Number(digits))
+    if (chosen() === 'own' && (digits === '' || !Number.isFinite(amount))) {
       form.elements.amount.focus()
       return
     }

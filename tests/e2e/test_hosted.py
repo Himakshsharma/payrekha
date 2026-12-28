@@ -133,6 +133,35 @@ async def test_the_proof(page):
     await expect(page.get_by_text("Refunded", exact=True)).to_be_visible()
 
 
+async def test_mistakes_do_not_freeze_the_form(page):
+    await page.goto(URL)
+    await page.get_by_text("My own trick").click()
+    await page.get_by_label("Take (₹)").fill("99999999")
+    await send(page)
+    await expect(page.get_by_text("Write an amount up to ₹10,00,000.")).to_be_visible()
+    await page.get_by_label("Take (₹)").fill("abc")
+    await send(page)
+    await expect(page.get_by_label("Take (₹)")).to_be_focused()
+    await page.get_by_label("Take (₹)").fill("9000")
+    await send(page)
+    await answer(page, "Stopped. Your money is safe.")
+
+
+async def test_a_cancelled_agent_can_get_fresh_limits(page):
+    await page.goto(f"{URL}/limits")
+    await page.get_by_role("button", name="Cancel its permission").click()
+    await expect(page.get_by_role("button", name="Give the agent fresh limits")).to_be_visible()
+    await page.get_by_role("link", name="Try it").click()
+    await page.get_by_text("A normal shop").click()
+    await send(page)
+    await answer(page, "Stopped. Your money is safe.")
+    await page.get_by_role("button", name="Give the agent fresh limits").click()
+    await answer(page, "Send the agent and watch this side.")
+    await page.get_by_text("A normal shop").click()
+    await send(page)
+    await answer(page, "Paid to QuickBasket.")
+
+
 # What Streamlit Cloud puts over the top of the page. It is not there on a local run.
 CLOUD_TOOLBAR = """
 const bar = document.createElement('div')
