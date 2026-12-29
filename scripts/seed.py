@@ -7,6 +7,7 @@ import asyncio
 import os
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import httpx
 from argon2 import PasswordHasher
@@ -14,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core import mandates
+from core import mandates, prices
 from core.config import get_settings
 from core.crypto import hash_token
 from core.db import Database
@@ -27,11 +28,11 @@ AGENT_KEY = os.environ.get("PAYREKHA_AGENT_KEY", "agk_local_demo_key_change_me")
 DEMO_FUNDS_PAISE = 2_500_000
 
 
-async def shop_merchants(url: str) -> list[dict[str, object]]:
+async def ask_shop(url: str, path: str) -> list[dict[str, Any]]:
     async with httpx.AsyncClient(timeout=5) as client:
         for _ in range(30):
             try:
-                response = await client.get(f"{url}/merchant-keys")
+                response = await client.get(f"{url}{path}")
                 response.raise_for_status()
                 return response.json()
             except httpx.HTTPError:
@@ -41,7 +42,8 @@ async def shop_merchants(url: str) -> list[dict[str, object]]:
 
 async def main() -> None:
     settings = get_settings()
-    registry = await shop_merchants(settings.shop_url)
+    registry = await ask_shop(settings.shop_url, "/merchant-keys")
+    products = await ask_shop(settings.shop_url, "/products")
     db = Database(settings.database_url)
 
     async def work(session: AsyncSession) -> str:
@@ -49,6 +51,7 @@ async def main() -> None:
             await session.execute(
                 insert(Merchant).values(**row).on_conflict_do_update(
                     index_elements=[Merchant.id], set_={"public_key": row["public_key"]}))
+        await prices.remember_list(session, products)
         if await session.scalar(select(User.id).where(User.email == EMAIL)):
             return "Merchants refreshed. The demo user already exists."
         user = User(id=uuid.uuid4(), email=EMAIL, is_operator=True,

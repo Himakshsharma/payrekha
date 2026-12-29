@@ -13,7 +13,7 @@ import threading
 from pathlib import Path
 
 ROOT = Path(__file__).parent
-OURS = ("hosted", "core", "apps", "attacks")
+OURS = ("hosted", "core", "apps", "attacks", "payrekha")
 # Its counters are registered once for each process, so it has to start again with our code.
 SHARED = ("prometheus_client",)
 

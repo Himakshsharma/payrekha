@@ -80,10 +80,13 @@ class Visitor:
         """The same limits again for one day, with nothing spent yet."""
         same = ("purpose", "total_limit_paise", "per_payment_limit_paise",
                 "approval_threshold_paise", "allowed_merchants", "allowed_categories",
-                "max_payments_per_hour")
+                "max_payments_per_hour", "shopping_list")
         self.post("/mandates", {name: old[name] for name in same} | {
             "agent_id": str(self.agent_id),
             "expires_at": (datetime.now(UTC) + timedelta(days=1)).isoformat()})
+
+    def resume(self) -> None:
+        self.post(f'/mandates/{self.get("/mandates")[0]["id"]}/resume')
 
     def post(self, path: str, body: Any = None, key: str | None = None) -> Any:
         headers = {"Idempotency-Key": key} if key else {}

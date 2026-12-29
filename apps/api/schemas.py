@@ -6,6 +6,7 @@ from typing import Annotated, Any
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from core.mandates import Limits
+from core.shopping import parse
 
 Paise = Annotated[int, Field(ge=1, le=10**12, strict=True)]
 Short = Annotated[str, StringConstraints(min_length=1, max_length=120)]
@@ -32,8 +33,17 @@ class LimitsBody(Strict):
     allowed_merchants: Annotated[list[Short], Field(min_length=1, max_length=50)]
     allowed_categories: Annotated[list[Short], Field(min_length=1, max_length=50)]
     max_payments_per_hour: Annotated[int, Field(ge=1, le=1000)]
+    # In the user's words, such as "rice" or "2 ghee". Empty means anything that is allowed.
+    shopping_list: Annotated[list[Short], Field(max_length=50)] = []
     valid_from: AwareDatetime | None = None
     expires_at: AwareDatetime
+
+    @field_validator("shopping_list")
+    @classmethod
+    def every_entry_names_something(cls, value: list[str]) -> list[str]:
+        if any(not parse(entry).words for entry in value):
+            raise ValueError("every entry needs the name of a thing")
+        return value
 
     def limits(self) -> Limits:
         now = datetime.now(UTC)

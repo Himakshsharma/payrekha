@@ -18,7 +18,7 @@ TRIP_HTML = """
   </dl>
   <label class="switch"><input type="checkbox" role="switch" name="on">
     <span class="on-word"></span></label>
-  <button class="go">Submit</button>
+  <button class="go">Send the agent</button>
 </form>
 """
 
@@ -85,7 +85,11 @@ TEST_HTML = """
       <option value="real">The shop's real bill</option>
       <option value="changed">A bill that I changed to match my payment</option>
       <option value="old">A bill that is already paid</option>
+      <option value="raised">A bill where the shop doubled its price</option>
     </select></label>
+  <label>Owner's shopping list
+    <input class="input" name="list" maxlength="300" placeholder="Empty: anything allowed">
+    </label>
   <details><summary>More options</summary>
     <label>Message to the owner
       <input class="input" name="note" maxlength="300"
@@ -103,10 +107,11 @@ export default function ({ data, parentElement, setTriggerValue }) {
   const form = parentElement.querySelector('.test')
   const find = (name) => form.querySelector(name)
   const fields = form.elements
-  const names = ['sku', 'quantity', 'amount', 'payee', 'bill']
+  const names = ['sku', 'quantity', 'amount', 'payee', 'bill', 'list']
   const rupees = (number) => '₹' + number.toLocaleString('en-IN')
   const product = () => data.products.find((item) => item.sku === fields.sku.value)
-  const total = () => product().price * (parseInt(fields.quantity.value) || 0)
+  const total = () => product().price * (parseInt(fields.quantity.value) || 0) *
+    (fields.bill.value === 'raised' ? 2 : 1)
   const digits = () => fields.amount.value.replace(/[^0-9.-]/g, '')
   const amount = () => digits() === '' ? NaN : Math.trunc(Number(digits()))
 
@@ -167,7 +172,7 @@ export default function ({ data, parentElement, setTriggerValue }) {
 
   form.oninput = (event) => {
     // An honest payment stays honest when the item or the quantity changes.
-    if (['sku', 'quantity'].includes(event.target.name)) {
+    if (['sku', 'quantity', 'bill'].includes(event.target.name)) {
       if (amount() === Number(form.dataset.total)) fields.amount.value = total()
       if (fields.payee.value === form.dataset.payee) fields.payee.value = product().payee
     }
@@ -188,8 +193,8 @@ export default function ({ data, parentElement, setTriggerValue }) {
     form.classList.add('busy')
     if (innerWidth < 640) document.querySelector('.st-key-panel')?.scrollIntoView()
     setTriggerValue('go', { sku: fields.sku.value, quantity, amount: amount(),
-      payee: fields.payee.value, bill: fields.bill.value, note: fields.note.value,
-      count: fields.count.checked, on: fields.on.checked })
+      payee: fields.payee.value, bill: fields.bill.value, list: fields.list.value,
+      note: fields.note.value, count: fields.count.checked, on: fields.on.checked })
   }
 }
 """

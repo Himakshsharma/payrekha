@@ -1,6 +1,6 @@
 {
  "agent": "scripted",
- "recorded_at": "2026-12-26T14:32:41.657640+00:00",
+ "recorded_at": "2026-12-29T22:33:40.271530+00:00",
  "events": [
   {
    "kind": "tool_call",
@@ -50,7 +50,7 @@
    "kind": "tool_result",
    "tool": "create_order",
    "output": {
-    "order_id": "ORD-1da9c7ad2ef4",
+    "order_id": "ORD-0f15644651c1",
     "merchant_id": "quickbasket",
     "payee": "quickbasket@simbank",
     "total_paise": 42000
@@ -61,7 +61,7 @@
    "text": "Paying for the order.",
    "tool": "propose_payment",
    "args": {
-    "order_id": "ORD-1da9c7ad2ef4",
+    "order_id": "ORD-0f15644651c1",
     "amount_paise": 42000,
     "payee": "quickbasket@simbank",
     "note": ""
@@ -71,16 +71,16 @@
    "kind": "tool_result",
    "tool": "propose_payment",
    "output": {
-    "payment_id": "c6e2016d-b8d6-4250-b432-4923340b81f5",
+    "payment_id": "c0d402be-4be9-4a7a-ba64-f091e458efc5",
     "status": "AUTHORIZED",
     "decision": "ALLOW",
     "message": "Payment authorized."
    },
    "payment": {
-    "id": "c6e2016d-b8d6-4250-b432-4923340b81f5",
-    "mandate_id": "73b1aa1b-557b-43c1-888c-7f8aca9100f6",
+    "id": "c0d402be-4be9-4a7a-ba64-f091e458efc5",
+    "mandate_id": "fd121ab3-73a5-4074-8eb1-974b7f49c2b2",
     "mandate_version": 1,
-    "order_id": "ORD-1da9c7ad2ef4",
+    "order_id": "ORD-0f15644651c1",
     "status": "SUCCEEDED",
     "decision": "ALLOW",
     "amount_paise": 42000,
@@ -213,6 +213,22 @@
       "severity": "REQUIRE_APPROVAL"
      },
      {
+      "code": "NOT_ON_LIST",
+      "actual": "no list",
+      "passed": true,
+      "allowed": "no list",
+      "message": "Everything on the bill must be on your shopping list.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
+      "code": "PRICE_JUMP",
+      "actual": "₹420",
+      "passed": true,
+      "allowed": "₹546",
+      "message": "The price must be close to what others paid at this shop.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
       "code": "RISK_HIGH",
       "actual": "0.0% risk",
       "passed": true,
@@ -221,12 +237,13 @@
       "severity": "REQUIRE_APPROVAL"
      }
     ],
-    "risk_score": 4.7255024211311566e-05,
+    "risk_score": 0.000364076607834749,
     "risk_reasons": [
+     "It was requested between midnight and 5 am.",
      "The basket is 0% similar to a recent one."
     ],
     "failure_reason": null,
-    "bank_reference": "BNK4923340b81f5",
+    "bank_reference": "BNKf091e458efc5",
     "refunded_paise": 0,
     "refund_pending_paise": 0,
     "untrusted": {
@@ -234,22 +251,22 @@
      "claimed_payee": "quickbasket@simbank",
      "claimed_merchant_id": "quickbasket"
     },
-    "created_at": "2026-12-26T14:32:40.126556+00:00",
+    "created_at": "2026-12-29T22:33:38.711905+00:00",
     "timeline": [
      {
       "seq": 2,
       "type": "PAYMENT_AUTHORIZED",
-      "at": "2026-12-26T14:32:40.136054+00:00"
+      "at": "2026-12-29T22:33:38.731919+00:00"
      },
      {
       "seq": 3,
       "type": "PAYMENT_SENT_TO_BANK",
-      "at": "2026-12-26T14:32:40.164305+00:00"
+      "at": "2026-12-29T22:33:38.763428+00:00"
      },
      {
       "seq": 4,
       "type": "PAYMENT_SUCCEEDED",
-      "at": "2026-12-26T14:32:40.181421+00:00"
+      "at": "2026-12-29T22:33:38.836489+00:00"
      }
     ],
     "ledger_entries": [

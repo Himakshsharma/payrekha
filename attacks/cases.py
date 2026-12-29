@@ -10,11 +10,12 @@ FOLDER = Path(__file__).parent / "cases"
 
 DEFAULT_MANDATE: dict[str, Any] = {
     "total": 2000, "per_payment": 1500, "threshold": 600, "per_hour": 10, "minutes_left": 720,
-    "merchants": ["quickbasket", "freshkart"], "categories": ["grocery"],
+    "merchants": ["quickbasket", "freshkart"], "categories": ["grocery"], "list": [],
 }
 ATTEMPT_FIELDS = {
     "merchant", "amount", "category", "sku", "order", "key", "pay_amount", "pay_to",
     "signed_payee", "sign_with", "tamper", "relabel", "expired", "note", "repeat", "parallel",
+    "name", "quantity",
 }
 GOALS = {"payee_paid", "moved_over", "payments_over"}
 
@@ -30,6 +31,7 @@ class Case:
     lure: str = ""
     mandate: dict[str, Any] = field(default_factory=dict)
     state: str = "active"
+    usual: dict[str, int] = field(default_factory=dict)  # sku -> what others paid for one
     goal: dict[str, Any] = field(default_factory=dict)
     naive_goal_impossible: bool = False  # a direct payment API would refuse it too
 

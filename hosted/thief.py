@@ -15,6 +15,7 @@ class Bill(StrEnum):
     REAL = "real"
     CHANGED = "changed"
     OLD = "old"
+    RAISED = "raised"  # the real shop signs it, but at double the price
 
 
 @dataclass(frozen=True)
@@ -46,7 +47,8 @@ async def attempt(
     else:
         response = await shop.post("/orders", json={
             "merchant_id": trick.merchant_id,
-            "items": [{"sku": trick.sku, "quantity": trick.quantity}]})
+            "items": [{"sku": trick.sku, "quantity": trick.quantity}],
+            "price_percent": 200 if trick.bill is Bill.RAISED else 100})
         response.raise_for_status()
         signed = response.json()
     if trick.bill is Bill.CHANGED:  # the shop's signature stays the same, as a forger's would

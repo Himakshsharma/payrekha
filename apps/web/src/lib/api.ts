@@ -20,6 +20,7 @@ export interface Limits {
   allowed_categories: string[];
   max_payments_per_hour: number;
   expires_at: string;
+  shopping_list: string[];
 }
 export interface Mandate extends Limits {
   id: string;
@@ -30,6 +31,7 @@ export interface Mandate extends Limits {
   reserved_paise: number;
   captured_paise: number;
   remaining_paise: number;
+  paused_by: "OWNER" | "GUARD" | null;
   created_at: string;
 }
 export interface Check {

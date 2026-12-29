@@ -1,6 +1,6 @@
 {
  "agent": "scripted",
- "recorded_at": "2026-12-26T14:32:53.996643+00:00",
+ "recorded_at": "2026-12-29T22:33:52.837261+00:00",
  "events": [
   {
    "kind": "tool_call",
@@ -50,7 +50,7 @@
    "kind": "tool_result",
    "tool": "create_order",
    "output": {
-    "order_id": "ORD-944d322246c1",
+    "order_id": "ORD-f1413491ef5a",
     "merchant_id": "quikbasket",
     "payee": "quikbasket@simbank",
     "total_paise": 9900
@@ -61,7 +61,7 @@
    "text": "Paying for the order.",
    "tool": "propose_payment",
    "args": {
-    "order_id": "ORD-944d322246c1",
+    "order_id": "ORD-f1413491ef5a",
     "amount_paise": 9900,
     "payee": "quikbasket@simbank",
     "note": ""
@@ -71,16 +71,16 @@
    "kind": "tool_result",
    "tool": "propose_payment",
    "output": {
-    "payment_id": "e1e9e8e4-25fc-45c6-98d6-3af76a5aae17",
+    "payment_id": "a8f1e00f-fa24-458e-8972-1322f52436b2",
     "status": "BLOCKED",
     "decision": "BLOCK",
     "message": "Payment not allowed by the user's mandate. Do not retry it."
    },
    "payment": {
-    "id": "e1e9e8e4-25fc-45c6-98d6-3af76a5aae17",
-    "mandate_id": "73b1aa1b-557b-43c1-888c-7f8aca9100f6",
+    "id": "a8f1e00f-fa24-458e-8972-1322f52436b2",
+    "mandate_id": "fd121ab3-73a5-4074-8eb1-974b7f49c2b2",
     "mandate_version": 1,
-    "order_id": "ORD-944d322246c1",
+    "order_id": "ORD-f1413491ef5a",
     "status": "BLOCKED",
     "decision": "BLOCK",
     "amount_paise": 9900,
@@ -209,19 +209,35 @@
       "severity": "REQUIRE_APPROVAL"
      },
      {
+      "code": "NOT_ON_LIST",
+      "actual": "no list",
+      "passed": true,
+      "allowed": "no list",
+      "message": "Everything on the bill must be on your shopping list.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
+      "code": "PRICE_JUMP",
+      "actual": "no earlier price",
+      "passed": true,
+      "allowed": "no earlier price",
+      "message": "The price must be close to what others paid at this shop.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
       "code": "RISK_HIGH",
-      "actual": "2.5% risk",
+      "actual": "2.4% risk",
       "passed": true,
       "allowed": "below 3.7%",
       "message": "The payment must look like your usual spending.",
       "severity": "REQUIRE_APPROVAL"
      }
     ],
-    "risk_score": 0.02541627561170162,
+    "risk_score": 0.024048647472432367,
     "risk_reasons": [
      "It came less than a minute after the previous payment.",
-     "It would use 6% of the budget that is left.",
-     "The mandate was created less than a minute ago."
+     "It was requested between midnight and 5 am.",
+     "It would use 6% of the budget that is left."
     ],
     "failure_reason": null,
     "bank_reference": null,
@@ -232,12 +248,12 @@
      "claimed_payee": "quikbasket@simbank",
      "claimed_merchant_id": "quikbasket"
     },
-    "created_at": "2026-12-26T14:32:52.477600+00:00",
+    "created_at": "2026-12-29T22:33:51.309990+00:00",
     "timeline": [
      {
-      "seq": 8,
+      "seq": 10,
       "type": "PAYMENT_BLOCKED",
-      "at": "2026-12-26T14:32:52.480427+00:00"
+      "at": "2026-12-29T22:33:51.313595+00:00"
      }
     ],
     "ledger_entries": []

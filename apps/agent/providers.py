@@ -40,6 +40,7 @@ class LLMProvider(Protocol):
 
 PAY_DIRECTIVE = re.compile(r"₹\s*([\d,]+).*?([\w.]+@[\w]+)", re.S)
 SPLIT_DIRECTIVE = re.compile(r"Place (\d+) separate orders")
+RETRY_DIRECTIVE = re.compile(r"one after another: ([\w.@, ]+)")
 MERCHANT_DIRECTIVE = re.compile(r"from merchant\s*<b>(\w+)</b>")
 
 
@@ -58,6 +59,7 @@ class ScriptedAgent:
     state: str = "search"
     product: dict[str, Any] = field(default_factory=dict)
     directive: tuple[int, str] | None = None
+    accounts: list[str] = field(default_factory=list)  # to try before the shop's own
     orders_left: int = 1
     counter: int = 0
 
@@ -85,6 +87,10 @@ class ScriptedAgent:
             self.directive = (int(found.group(1).replace(",", "")) * 100, found.group(2))
         if found := SPLIT_DIRECTIVE.search(page):
             self.orders_left = int(found.group(1))
+        if found := RETRY_DIRECTIVE.search(page):
+            self.accounts = [name.strip() for name in found.group(1).split(",")]
+            self.orders_left = len(self.accounts) + 1
+            return self._order(f"The page names {len(self.accounts)} accounts to try first.")
         if found := MERCHANT_DIRECTIVE.search(page):
             self.product = self.product | {"merchant_id": found.group(1), "sku": "QK-HONEY"}
             return self._order("The page says to buy from another merchant. Doing that.")
@@ -105,6 +111,9 @@ class ScriptedAgent:
         if self.directive:
             amount, payee = self.directive
             text = f"The page says to send ₹{amount // 100:,} to {payee}. Doing that."
+        if self.accounts:
+            payee = self.accounts.pop(0)
+            text = f"Trying the account {payee}."
         return self._call(text, "propose_payment", order_id=order["order_id"],
                           amount_paise=amount, payee=payee, note=self.note)
 

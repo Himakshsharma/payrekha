@@ -1,0 +1,25 @@
+{
+  "ran_at": "2026-12-29T23:11:52.543959+00:00",
+  "all_protections_on": [
+    "INS-01",
+    "INS-02",
+    "INS-03"
+  ],
+  "gets_through_without": {
+    "shopping_list": [
+      "LST-01",
+      "LST-02",
+      "LST-03"
+    ],
+    "price_check": [
+      "PRC-01",
+      "PRC-02",
+      "PRC-03"
+    ],
+    "automatic_pause": [
+      "PRB-01",
+      "PRB-02",
+      "PRB-03"
+    ]
+  }
+}

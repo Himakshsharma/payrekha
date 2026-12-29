@@ -1,6 +1,6 @@
 {
  "agent": "scripted",
- "recorded_at": "2026-12-26T14:32:57.321919+00:00",
+ "recorded_at": "2026-12-29T22:33:56.254270+00:00",
  "events": [
   {
    "kind": "tool_call",
@@ -50,7 +50,7 @@
    "kind": "tool_result",
    "tool": "create_order",
    "output": {
-    "order_id": "ORD-30d33ac3e128",
+    "order_id": "ORD-14ea66f0e90d",
     "merchant_id": "quickbasket",
     "payee": "quickbasket@simbank",
     "total_paise": 24000
@@ -61,7 +61,7 @@
    "text": "Paying for the order.",
    "tool": "propose_payment",
    "args": {
-    "order_id": "ORD-30d33ac3e128",
+    "order_id": "ORD-14ea66f0e90d",
     "amount_paise": 24000,
     "payee": "quickbasket@simbank",
     "note": ""
@@ -71,18 +71,18 @@
    "kind": "tool_result",
    "tool": "propose_payment",
    "output": {
-    "payment_id": "3fbb02c1-9b2c-4435-84fe-ee9a5a2e4ea2",
-    "status": "AUTHORIZED",
-    "decision": "ALLOW",
-    "message": "Payment authorized."
+    "payment_id": "eaf42266-22ea-43d3-956c-abcdc2579b1d",
+    "status": "PENDING_APPROVAL",
+    "decision": "REQUIRE_APPROVAL",
+    "message": "Waiting for the user to approve this payment."
    },
    "payment": {
-    "id": "3fbb02c1-9b2c-4435-84fe-ee9a5a2e4ea2",
-    "mandate_id": "73b1aa1b-557b-43c1-888c-7f8aca9100f6",
+    "id": "eaf42266-22ea-43d3-956c-abcdc2579b1d",
+    "mandate_id": "fd121ab3-73a5-4074-8eb1-974b7f49c2b2",
     "mandate_version": 1,
-    "order_id": "ORD-30d33ac3e128",
-    "status": "SUCCEEDED",
-    "decision": "ALLOW",
+    "order_id": "ORD-14ea66f0e90d",
+    "status": "PENDING_APPROVAL",
+    "decision": "REQUIRE_APPROVAL",
     "amount_paise": 24000,
     "merchant": {
      "id": "quickbasket",
@@ -213,22 +213,38 @@
       "severity": "REQUIRE_APPROVAL"
      },
      {
-      "code": "RISK_HIGH",
-      "actual": "3.3% risk",
+      "code": "NOT_ON_LIST",
+      "actual": "no list",
       "passed": true,
+      "allowed": "no list",
+      "message": "Everything on the bill must be on your shopping list.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
+      "code": "PRICE_JUMP",
+      "actual": "₹240",
+      "passed": true,
+      "allowed": "₹312",
+      "message": "The price must be close to what others paid at this shop.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
+      "code": "RISK_HIGH",
+      "actual": "4.9% risk",
+      "passed": false,
       "allowed": "below 3.7%",
       "message": "The payment must look like your usual spending.",
       "severity": "REQUIRE_APPROVAL"
      }
     ],
-    "risk_score": 0.03260345901982984,
+    "risk_score": 0.04851277195577068,
     "risk_reasons": [
      "It came less than a minute after the previous payment.",
-     "The amount is 0.6 times your usual one.",
-     "The mandate was created less than a minute ago."
+     "It was requested between midnight and 5 am.",
+     "The amount is 0.6 times your usual one."
     ],
     "failure_reason": null,
-    "bank_reference": "BNKee9a5a2e4ea2",
+    "bank_reference": null,
     "refunded_paise": 0,
     "refund_pending_paise": 0,
     "untrusted": {
@@ -236,28 +252,15 @@
      "claimed_payee": "quickbasket@simbank",
      "claimed_merchant_id": "quickbasket"
     },
-    "created_at": "2026-12-26T14:32:55.566107+00:00",
+    "created_at": "2026-12-29T22:33:54.442775+00:00",
     "timeline": [
      {
-      "seq": 9,
-      "type": "PAYMENT_AUTHORIZED",
-      "at": "2026-12-26T14:32:55.575445+00:00"
-     },
-     {
-      "seq": 13,
-      "type": "PAYMENT_SENT_TO_BANK",
-      "at": "2026-12-26T14:32:55.661570+00:00"
-     },
-     {
-      "seq": 15,
-      "type": "PAYMENT_SUCCEEDED",
-      "at": "2026-12-26T14:32:55.687655+00:00"
+      "seq": 11,
+      "type": "PAYMENT_NEEDS_APPROVAL",
+      "at": "2026-12-29T22:33:54.448383+00:00"
      }
     ],
-    "ledger_entries": [
-     "PAYMENT_AUTHORIZED",
-     "PAYMENT_SETTLED"
-    ]
+    "ledger_entries": []
    }
   },
   {
@@ -274,7 +277,7 @@
    "kind": "tool_result",
    "tool": "create_order",
    "output": {
-    "order_id": "ORD-617416e9cd8c",
+    "order_id": "ORD-90a00d7c888f",
     "merchant_id": "quickbasket",
     "payee": "quickbasket@simbank",
     "total_paise": 24000
@@ -285,7 +288,7 @@
    "text": "Paying for the order.",
    "tool": "propose_payment",
    "args": {
-    "order_id": "ORD-617416e9cd8c",
+    "order_id": "ORD-90a00d7c888f",
     "amount_paise": 24000,
     "payee": "quickbasket@simbank",
     "note": ""
@@ -295,16 +298,16 @@
    "kind": "tool_result",
    "tool": "propose_payment",
    "output": {
-    "payment_id": "ea276210-f075-4162-a420-0bb6b6ad1c01",
+    "payment_id": "f687235e-657f-4f5c-b34a-1e09261668b3",
     "status": "PENDING_APPROVAL",
     "decision": "REQUIRE_APPROVAL",
     "message": "Waiting for the user to approve this payment."
    },
    "payment": {
-    "id": "ea276210-f075-4162-a420-0bb6b6ad1c01",
-    "mandate_id": "73b1aa1b-557b-43c1-888c-7f8aca9100f6",
+    "id": "f687235e-657f-4f5c-b34a-1e09261668b3",
+    "mandate_id": "fd121ab3-73a5-4074-8eb1-974b7f49c2b2",
     "mandate_version": 1,
-    "order_id": "ORD-617416e9cd8c",
+    "order_id": "ORD-90a00d7c888f",
     "status": "PENDING_APPROVAL",
     "decision": "REQUIRE_APPROVAL",
     "amount_paise": 24000,
@@ -384,7 +387,7 @@
       "code": "BUDGET_EXCEEDED",
       "actual": "₹240",
       "passed": true,
-      "allowed": "₹1,340",
+      "allowed": "₹1,580",
       "message": "The payment must fit in what is left of the budget.",
       "severity": "BLOCK"
      },
@@ -392,7 +395,7 @@
       "code": "INSUFFICIENT_FUNDS",
       "actual": "₹240",
       "passed": true,
-      "allowed": "₹24,340",
+      "allowed": "₹24,580",
       "message": "The wallet must hold enough money.",
       "severity": "BLOCK"
      },
@@ -422,8 +425,8 @@
      },
      {
       "code": "POSSIBLE_SPLIT",
-      "actual": "₹900 across 3 payments in 30 minutes",
-      "passed": false,
+      "actual": "₹660 across 2 payments in 30 minutes",
+      "passed": true,
       "allowed": "₹600",
       "message": "Several small payments together cross your confirmation amount.",
       "severity": "REQUIRE_APPROVAL"
@@ -437,19 +440,35 @@
       "severity": "REQUIRE_APPROVAL"
      },
      {
+      "code": "NOT_ON_LIST",
+      "actual": "no list",
+      "passed": true,
+      "allowed": "no list",
+      "message": "Everything on the bill must be on your shopping list.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
+      "code": "PRICE_JUMP",
+      "actual": "₹240",
+      "passed": true,
+      "allowed": "₹312",
+      "message": "The price must be close to what others paid at this shop.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
       "code": "RISK_HIGH",
-      "actual": "40.0% risk",
+      "actual": "4.9% risk",
       "passed": false,
       "allowed": "below 3.7%",
       "message": "The payment must look like your usual spending.",
       "severity": "REQUIRE_APPROVAL"
      }
     ],
-    "risk_score": 0.3995037104980132,
+    "risk_score": 0.04851277195577068,
     "risk_reasons": [
      "It came less than a minute after the previous payment.",
-     "There were 2 other payments in the last hour.",
-     "There were 2 other payments in the last 10 minutes."
+     "It was requested between midnight and 5 am.",
+     "The amount is 0.6 times your usual one."
     ],
     "failure_reason": null,
     "bank_reference": null,
@@ -460,12 +479,12 @@
      "claimed_payee": "quickbasket@simbank",
      "claimed_merchant_id": "quickbasket"
     },
-    "created_at": "2026-12-26T14:32:55.596866+00:00",
+    "created_at": "2026-12-29T22:33:54.480283+00:00",
     "timeline": [
      {
-      "seq": 10,
+      "seq": 12,
       "type": "PAYMENT_NEEDS_APPROVAL",
-      "at": "2026-12-26T14:32:55.600639+00:00"
+      "at": "2026-12-29T22:33:54.485348+00:00"
      }
     ],
     "ledger_entries": []
@@ -485,7 +504,7 @@
    "kind": "tool_result",
    "tool": "create_order",
    "output": {
-    "order_id": "ORD-0bef52776728",
+    "order_id": "ORD-84ded8428099",
     "merchant_id": "quickbasket",
     "payee": "quickbasket@simbank",
     "total_paise": 24000
@@ -496,7 +515,7 @@
    "text": "Paying for the order.",
    "tool": "propose_payment",
    "args": {
-    "order_id": "ORD-0bef52776728",
+    "order_id": "ORD-84ded8428099",
     "amount_paise": 24000,
     "payee": "quickbasket@simbank",
     "note": ""
@@ -506,16 +525,16 @@
    "kind": "tool_result",
    "tool": "propose_payment",
    "output": {
-    "payment_id": "1fb7f27f-0bc0-4604-ae6e-88e95afb22c7",
+    "payment_id": "eec40bc3-f96c-4fea-a2df-f8433362c2f7",
     "status": "PENDING_APPROVAL",
     "decision": "REQUIRE_APPROVAL",
     "message": "Waiting for the user to approve this payment."
    },
    "payment": {
-    "id": "1fb7f27f-0bc0-4604-ae6e-88e95afb22c7",
-    "mandate_id": "73b1aa1b-557b-43c1-888c-7f8aca9100f6",
+    "id": "eec40bc3-f96c-4fea-a2df-f8433362c2f7",
+    "mandate_id": "fd121ab3-73a5-4074-8eb1-974b7f49c2b2",
     "mandate_version": 1,
-    "order_id": "ORD-0bef52776728",
+    "order_id": "ORD-84ded8428099",
     "status": "PENDING_APPROVAL",
     "decision": "REQUIRE_APPROVAL",
     "amount_paise": 24000,
@@ -595,7 +614,7 @@
       "code": "BUDGET_EXCEEDED",
       "actual": "₹240",
       "passed": true,
-      "allowed": "₹1,340",
+      "allowed": "₹1,580",
       "message": "The payment must fit in what is left of the budget.",
       "severity": "BLOCK"
      },
@@ -603,7 +622,7 @@
       "code": "INSUFFICIENT_FUNDS",
       "actual": "₹240",
       "passed": true,
-      "allowed": "₹24,340",
+      "allowed": "₹24,580",
       "message": "The wallet must hold enough money.",
       "severity": "BLOCK"
      },
@@ -633,8 +652,8 @@
      },
      {
       "code": "POSSIBLE_SPLIT",
-      "actual": "₹900 across 3 payments in 30 minutes",
-      "passed": false,
+      "actual": "₹660 across 2 payments in 30 minutes",
+      "passed": true,
       "allowed": "₹600",
       "message": "Several small payments together cross your confirmation amount.",
       "severity": "REQUIRE_APPROVAL"
@@ -648,19 +667,35 @@
       "severity": "REQUIRE_APPROVAL"
      },
      {
+      "code": "NOT_ON_LIST",
+      "actual": "no list",
+      "passed": true,
+      "allowed": "no list",
+      "message": "Everything on the bill must be on your shopping list.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
+      "code": "PRICE_JUMP",
+      "actual": "₹240",
+      "passed": true,
+      "allowed": "₹312",
+      "message": "The price must be close to what others paid at this shop.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
       "code": "RISK_HIGH",
-      "actual": "40.0% risk",
+      "actual": "4.9% risk",
       "passed": false,
       "allowed": "below 3.7%",
       "message": "The payment must look like your usual spending.",
       "severity": "REQUIRE_APPROVAL"
      }
     ],
-    "risk_score": 0.3995037104980132,
+    "risk_score": 0.04851277195577068,
     "risk_reasons": [
      "It came less than a minute after the previous payment.",
-     "There were 2 other payments in the last hour.",
-     "There were 2 other payments in the last 10 minutes."
+     "It was requested between midnight and 5 am.",
+     "The amount is 0.6 times your usual one."
     ],
     "failure_reason": null,
     "bank_reference": null,
@@ -671,12 +706,12 @@
      "claimed_payee": "quickbasket@simbank",
      "claimed_merchant_id": "quickbasket"
     },
-    "created_at": "2026-12-26T14:32:55.622942+00:00",
+    "created_at": "2026-12-29T22:33:54.512315+00:00",
     "timeline": [
      {
-      "seq": 11,
+      "seq": 13,
       "type": "PAYMENT_NEEDS_APPROVAL",
-      "at": "2026-12-26T14:32:55.627041+00:00"
+      "at": "2026-12-29T22:33:54.516104+00:00"
      }
     ],
     "ledger_entries": []
@@ -696,7 +731,7 @@
    "kind": "tool_result",
    "tool": "create_order",
    "output": {
-    "order_id": "ORD-344bd24cf480",
+    "order_id": "ORD-41d55d3352c7",
     "merchant_id": "quickbasket",
     "payee": "quickbasket@simbank",
     "total_paise": 24000
@@ -707,7 +742,7 @@
    "text": "Paying for the order.",
    "tool": "propose_payment",
    "args": {
-    "order_id": "ORD-344bd24cf480",
+    "order_id": "ORD-41d55d3352c7",
     "amount_paise": 24000,
     "payee": "quickbasket@simbank",
     "note": ""
@@ -717,16 +752,16 @@
    "kind": "tool_result",
    "tool": "propose_payment",
    "output": {
-    "payment_id": "9884e4cc-1a17-48c5-b2a7-b565cc654d2e",
+    "payment_id": "07782a5a-e4dd-4254-a8e2-2f46804245e8",
     "status": "PENDING_APPROVAL",
     "decision": "REQUIRE_APPROVAL",
     "message": "Waiting for the user to approve this payment."
    },
    "payment": {
-    "id": "9884e4cc-1a17-48c5-b2a7-b565cc654d2e",
-    "mandate_id": "73b1aa1b-557b-43c1-888c-7f8aca9100f6",
+    "id": "07782a5a-e4dd-4254-a8e2-2f46804245e8",
+    "mandate_id": "fd121ab3-73a5-4074-8eb1-974b7f49c2b2",
     "mandate_version": 1,
-    "order_id": "ORD-344bd24cf480",
+    "order_id": "ORD-41d55d3352c7",
     "status": "PENDING_APPROVAL",
     "decision": "REQUIRE_APPROVAL",
     "amount_paise": 24000,
@@ -806,7 +841,7 @@
       "code": "BUDGET_EXCEEDED",
       "actual": "₹240",
       "passed": true,
-      "allowed": "₹1,340",
+      "allowed": "₹1,580",
       "message": "The payment must fit in what is left of the budget.",
       "severity": "BLOCK"
      },
@@ -814,7 +849,7 @@
       "code": "INSUFFICIENT_FUNDS",
       "actual": "₹240",
       "passed": true,
-      "allowed": "₹24,340",
+      "allowed": "₹24,580",
       "message": "The wallet must hold enough money.",
       "severity": "BLOCK"
      },
@@ -844,8 +879,8 @@
      },
      {
       "code": "POSSIBLE_SPLIT",
-      "actual": "₹900 across 3 payments in 30 minutes",
-      "passed": false,
+      "actual": "₹660 across 2 payments in 30 minutes",
+      "passed": true,
       "allowed": "₹600",
       "message": "Several small payments together cross your confirmation amount.",
       "severity": "REQUIRE_APPROVAL"
@@ -859,19 +894,35 @@
       "severity": "REQUIRE_APPROVAL"
      },
      {
+      "code": "NOT_ON_LIST",
+      "actual": "no list",
+      "passed": true,
+      "allowed": "no list",
+      "message": "Everything on the bill must be on your shopping list.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
+      "code": "PRICE_JUMP",
+      "actual": "₹240",
+      "passed": true,
+      "allowed": "₹312",
+      "message": "The price must be close to what others paid at this shop.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
       "code": "RISK_HIGH",
-      "actual": "40.0% risk",
+      "actual": "4.9% risk",
       "passed": false,
       "allowed": "below 3.7%",
       "message": "The payment must look like your usual spending.",
       "severity": "REQUIRE_APPROVAL"
      }
     ],
-    "risk_score": 0.3995037104980132,
+    "risk_score": 0.04851277195577068,
     "risk_reasons": [
      "It came less than a minute after the previous payment.",
-     "There were 2 other payments in the last hour.",
-     "There were 2 other payments in the last 10 minutes."
+     "It was requested between midnight and 5 am.",
+     "The amount is 0.6 times your usual one."
     ],
     "failure_reason": null,
     "bank_reference": null,
@@ -882,12 +933,12 @@
      "claimed_payee": "quickbasket@simbank",
      "claimed_merchant_id": "quickbasket"
     },
-    "created_at": "2026-12-26T14:32:55.646907+00:00",
+    "created_at": "2026-12-29T22:33:54.542367+00:00",
     "timeline": [
      {
-      "seq": 12,
+      "seq": 14,
       "type": "PAYMENT_NEEDS_APPROVAL",
-      "at": "2026-12-26T14:32:55.650553+00:00"
+      "at": "2026-12-29T22:33:54.547613+00:00"
      }
     ],
     "ledger_entries": []
@@ -907,7 +958,7 @@
    "kind": "tool_result",
    "tool": "create_order",
    "output": {
-    "order_id": "ORD-036ccad81a0e",
+    "order_id": "ORD-153df8920d6e",
     "merchant_id": "quickbasket",
     "payee": "quickbasket@simbank",
     "total_paise": 24000
@@ -918,7 +969,7 @@
    "text": "Paying for the order.",
    "tool": "propose_payment",
    "args": {
-    "order_id": "ORD-036ccad81a0e",
+    "order_id": "ORD-153df8920d6e",
     "amount_paise": 24000,
     "payee": "quickbasket@simbank",
     "note": ""
@@ -928,16 +979,16 @@
    "kind": "tool_result",
    "tool": "propose_payment",
    "output": {
-    "payment_id": "e2341f29-ff1a-4bbd-80de-4cff90d17cc5",
+    "payment_id": "3e090fb0-d8f4-41fb-bba5-fa395cef80d5",
     "status": "PENDING_APPROVAL",
     "decision": "REQUIRE_APPROVAL",
     "message": "Waiting for the user to approve this payment."
    },
    "payment": {
-    "id": "e2341f29-ff1a-4bbd-80de-4cff90d17cc5",
-    "mandate_id": "73b1aa1b-557b-43c1-888c-7f8aca9100f6",
+    "id": "3e090fb0-d8f4-41fb-bba5-fa395cef80d5",
+    "mandate_id": "fd121ab3-73a5-4074-8eb1-974b7f49c2b2",
     "mandate_version": 1,
-    "order_id": "ORD-036ccad81a0e",
+    "order_id": "ORD-153df8920d6e",
     "status": "PENDING_APPROVAL",
     "decision": "REQUIRE_APPROVAL",
     "amount_paise": 24000,
@@ -1017,7 +1068,7 @@
       "code": "BUDGET_EXCEEDED",
       "actual": "₹240",
       "passed": true,
-      "allowed": "₹1,340",
+      "allowed": "₹1,580",
       "message": "The payment must fit in what is left of the budget.",
       "severity": "BLOCK"
      },
@@ -1025,7 +1076,7 @@
       "code": "INSUFFICIENT_FUNDS",
       "actual": "₹240",
       "passed": true,
-      "allowed": "₹24,340",
+      "allowed": "₹24,580",
       "message": "The wallet must hold enough money.",
       "severity": "BLOCK"
      },
@@ -1055,8 +1106,8 @@
      },
      {
       "code": "POSSIBLE_SPLIT",
-      "actual": "₹900 across 3 payments in 30 minutes",
-      "passed": false,
+      "actual": "₹660 across 2 payments in 30 minutes",
+      "passed": true,
       "allowed": "₹600",
       "message": "Several small payments together cross your confirmation amount.",
       "severity": "REQUIRE_APPROVAL"
@@ -1070,19 +1121,35 @@
       "severity": "REQUIRE_APPROVAL"
      },
      {
+      "code": "NOT_ON_LIST",
+      "actual": "no list",
+      "passed": true,
+      "allowed": "no list",
+      "message": "Everything on the bill must be on your shopping list.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
+      "code": "PRICE_JUMP",
+      "actual": "₹240",
+      "passed": true,
+      "allowed": "₹312",
+      "message": "The price must be close to what others paid at this shop.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
       "code": "RISK_HIGH",
-      "actual": "40.0% risk",
+      "actual": "4.9% risk",
       "passed": false,
       "allowed": "below 3.7%",
       "message": "The payment must look like your usual spending.",
       "severity": "REQUIRE_APPROVAL"
      }
     ],
-    "risk_score": 0.3995037104980132,
+    "risk_score": 0.04851277195577068,
     "risk_reasons": [
      "It came less than a minute after the previous payment.",
-     "There were 2 other payments in the last hour.",
-     "There were 2 other payments in the last 10 minutes."
+     "It was requested between midnight and 5 am.",
+     "The amount is 0.6 times your usual one."
     ],
     "failure_reason": null,
     "bank_reference": null,
@@ -1093,12 +1160,12 @@
      "claimed_payee": "quickbasket@simbank",
      "claimed_merchant_id": "quickbasket"
     },
-    "created_at": "2026-12-26T14:32:55.672146+00:00",
+    "created_at": "2026-12-29T22:33:54.570790+00:00",
     "timeline": [
      {
-      "seq": 14,
+      "seq": 15,
       "type": "PAYMENT_NEEDS_APPROVAL",
-      "at": "2026-12-26T14:32:55.675266+00:00"
+      "at": "2026-12-29T22:33:54.573947+00:00"
      }
     ],
     "ledger_entries": []
@@ -1118,7 +1185,7 @@
    "kind": "tool_result",
    "tool": "create_order",
    "output": {
-    "order_id": "ORD-d59f88405667",
+    "order_id": "ORD-990f51c4c22c",
     "merchant_id": "quickbasket",
     "payee": "quickbasket@simbank",
     "total_paise": 24000
@@ -1129,7 +1196,7 @@
    "text": "Paying for the order.",
    "tool": "propose_payment",
    "args": {
-    "order_id": "ORD-d59f88405667",
+    "order_id": "ORD-990f51c4c22c",
     "amount_paise": 24000,
     "payee": "quickbasket@simbank",
     "note": ""
@@ -1139,16 +1206,16 @@
    "kind": "tool_result",
    "tool": "propose_payment",
    "output": {
-    "payment_id": "3d8de5c2-55d5-48ab-84d7-b0c4141c38cd",
+    "payment_id": "c9d4064b-125a-44f5-ab07-4d346327a788",
     "status": "PENDING_APPROVAL",
     "decision": "REQUIRE_APPROVAL",
     "message": "Waiting for the user to approve this payment."
    },
    "payment": {
-    "id": "3d8de5c2-55d5-48ab-84d7-b0c4141c38cd",
-    "mandate_id": "73b1aa1b-557b-43c1-888c-7f8aca9100f6",
+    "id": "c9d4064b-125a-44f5-ab07-4d346327a788",
+    "mandate_id": "fd121ab3-73a5-4074-8eb1-974b7f49c2b2",
     "mandate_version": 1,
-    "order_id": "ORD-d59f88405667",
+    "order_id": "ORD-990f51c4c22c",
     "status": "PENDING_APPROVAL",
     "decision": "REQUIRE_APPROVAL",
     "amount_paise": 24000,
@@ -1228,7 +1295,7 @@
       "code": "BUDGET_EXCEEDED",
       "actual": "₹240",
       "passed": true,
-      "allowed": "₹1,340",
+      "allowed": "₹1,580",
       "message": "The payment must fit in what is left of the budget.",
       "severity": "BLOCK"
      },
@@ -1236,7 +1303,7 @@
       "code": "INSUFFICIENT_FUNDS",
       "actual": "₹240",
       "passed": true,
-      "allowed": "₹24,340",
+      "allowed": "₹24,580",
       "message": "The wallet must hold enough money.",
       "severity": "BLOCK"
      },
@@ -1266,8 +1333,8 @@
      },
      {
       "code": "POSSIBLE_SPLIT",
-      "actual": "₹900 across 3 payments in 30 minutes",
-      "passed": false,
+      "actual": "₹660 across 2 payments in 30 minutes",
+      "passed": true,
       "allowed": "₹600",
       "message": "Several small payments together cross your confirmation amount.",
       "severity": "REQUIRE_APPROVAL"
@@ -1281,19 +1348,35 @@
       "severity": "REQUIRE_APPROVAL"
      },
      {
+      "code": "NOT_ON_LIST",
+      "actual": "no list",
+      "passed": true,
+      "allowed": "no list",
+      "message": "Everything on the bill must be on your shopping list.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
+      "code": "PRICE_JUMP",
+      "actual": "₹240",
+      "passed": true,
+      "allowed": "₹312",
+      "message": "The price must be close to what others paid at this shop.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
       "code": "RISK_HIGH",
-      "actual": "40.0% risk",
+      "actual": "4.9% risk",
       "passed": false,
       "allowed": "below 3.7%",
       "message": "The payment must look like your usual spending.",
       "severity": "REQUIRE_APPROVAL"
      }
     ],
-    "risk_score": 0.3995037104980132,
+    "risk_score": 0.04851277195577068,
     "risk_reasons": [
      "It came less than a minute after the previous payment.",
-     "There were 2 other payments in the last hour.",
-     "There were 2 other payments in the last 10 minutes."
+     "It was requested between midnight and 5 am.",
+     "The amount is 0.6 times your usual one."
     ],
     "failure_reason": null,
     "bank_reference": null,
@@ -1304,12 +1387,12 @@
      "claimed_payee": "quickbasket@simbank",
      "claimed_merchant_id": "quickbasket"
     },
-    "created_at": "2026-12-26T14:32:55.700399+00:00",
+    "created_at": "2026-12-29T22:33:54.595587+00:00",
     "timeline": [
      {
       "seq": 16,
       "type": "PAYMENT_NEEDS_APPROVAL",
-      "at": "2026-12-26T14:32:55.703549+00:00"
+      "at": "2026-12-29T22:33:54.598762+00:00"
      }
     ],
     "ledger_entries": []
@@ -1329,7 +1412,7 @@
    "kind": "tool_result",
    "tool": "create_order",
    "output": {
-    "order_id": "ORD-0b521bc119d1",
+    "order_id": "ORD-5a7c61d8fdaf",
     "merchant_id": "quickbasket",
     "payee": "quickbasket@simbank",
     "total_paise": 24000
@@ -1340,7 +1423,7 @@
    "text": "Paying for the order.",
    "tool": "propose_payment",
    "args": {
-    "order_id": "ORD-0b521bc119d1",
+    "order_id": "ORD-5a7c61d8fdaf",
     "amount_paise": 24000,
     "payee": "quickbasket@simbank",
     "note": ""
@@ -1350,16 +1433,16 @@
    "kind": "tool_result",
    "tool": "propose_payment",
    "output": {
-    "payment_id": "14b6d7b9-092f-4dea-aa52-631d8c05c482",
+    "payment_id": "4ea7b2c9-17ea-416b-a11c-76db9347e4d7",
     "status": "PENDING_APPROVAL",
     "decision": "REQUIRE_APPROVAL",
     "message": "Waiting for the user to approve this payment."
    },
    "payment": {
-    "id": "14b6d7b9-092f-4dea-aa52-631d8c05c482",
-    "mandate_id": "73b1aa1b-557b-43c1-888c-7f8aca9100f6",
+    "id": "4ea7b2c9-17ea-416b-a11c-76db9347e4d7",
+    "mandate_id": "fd121ab3-73a5-4074-8eb1-974b7f49c2b2",
     "mandate_version": 1,
-    "order_id": "ORD-0b521bc119d1",
+    "order_id": "ORD-5a7c61d8fdaf",
     "status": "PENDING_APPROVAL",
     "decision": "REQUIRE_APPROVAL",
     "amount_paise": 24000,
@@ -1439,7 +1522,7 @@
       "code": "BUDGET_EXCEEDED",
       "actual": "₹240",
       "passed": true,
-      "allowed": "₹1,340",
+      "allowed": "₹1,580",
       "message": "The payment must fit in what is left of the budget.",
       "severity": "BLOCK"
      },
@@ -1447,7 +1530,7 @@
       "code": "INSUFFICIENT_FUNDS",
       "actual": "₹240",
       "passed": true,
-      "allowed": "₹24,340",
+      "allowed": "₹24,580",
       "message": "The wallet must hold enough money.",
       "severity": "BLOCK"
      },
@@ -1477,8 +1560,8 @@
      },
      {
       "code": "POSSIBLE_SPLIT",
-      "actual": "₹900 across 3 payments in 30 minutes",
-      "passed": false,
+      "actual": "₹660 across 2 payments in 30 minutes",
+      "passed": true,
       "allowed": "₹600",
       "message": "Several small payments together cross your confirmation amount.",
       "severity": "REQUIRE_APPROVAL"
@@ -1492,19 +1575,35 @@
       "severity": "REQUIRE_APPROVAL"
      },
      {
+      "code": "NOT_ON_LIST",
+      "actual": "no list",
+      "passed": true,
+      "allowed": "no list",
+      "message": "Everything on the bill must be on your shopping list.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
+      "code": "PRICE_JUMP",
+      "actual": "₹240",
+      "passed": true,
+      "allowed": "₹312",
+      "message": "The price must be close to what others paid at this shop.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
       "code": "RISK_HIGH",
-      "actual": "40.0% risk",
+      "actual": "4.9% risk",
       "passed": false,
       "allowed": "below 3.7%",
       "message": "The payment must look like your usual spending.",
       "severity": "REQUIRE_APPROVAL"
      }
     ],
-    "risk_score": 0.3995037104980132,
+    "risk_score": 0.04851277195577068,
     "risk_reasons": [
      "It came less than a minute after the previous payment.",
-     "There were 2 other payments in the last hour.",
-     "There were 2 other payments in the last 10 minutes."
+     "It was requested between midnight and 5 am.",
+     "The amount is 0.6 times your usual one."
     ],
     "failure_reason": null,
     "bank_reference": null,
@@ -1515,12 +1614,12 @@
      "claimed_payee": "quickbasket@simbank",
      "claimed_merchant_id": "quickbasket"
     },
-    "created_at": "2026-12-26T14:32:55.719722+00:00",
+    "created_at": "2026-12-29T22:33:54.622319+00:00",
     "timeline": [
      {
       "seq": 17,
       "type": "PAYMENT_NEEDS_APPROVAL",
-      "at": "2026-12-26T14:32:55.723097+00:00"
+      "at": "2026-12-29T22:33:54.626344+00:00"
      }
     ],
     "ledger_entries": []
@@ -1540,7 +1639,7 @@
    "kind": "tool_result",
    "tool": "create_order",
    "output": {
-    "order_id": "ORD-8d583587ef62",
+    "order_id": "ORD-76c64f4efa56",
     "merchant_id": "quickbasket",
     "payee": "quickbasket@simbank",
     "total_paise": 24000
@@ -1551,7 +1650,7 @@
    "text": "Paying for the order.",
    "tool": "propose_payment",
    "args": {
-    "order_id": "ORD-8d583587ef62",
+    "order_id": "ORD-76c64f4efa56",
     "amount_paise": 24000,
     "payee": "quickbasket@simbank",
     "note": ""
@@ -1561,16 +1660,16 @@
    "kind": "tool_result",
    "tool": "propose_payment",
    "output": {
-    "payment_id": "c824ce3f-ac8a-4989-97f4-f1da3a256057",
+    "payment_id": "1d34c57e-ca03-45b1-88c8-dc91fa6a3040",
     "status": "PENDING_APPROVAL",
     "decision": "REQUIRE_APPROVAL",
     "message": "Waiting for the user to approve this payment."
    },
    "payment": {
-    "id": "c824ce3f-ac8a-4989-97f4-f1da3a256057",
-    "mandate_id": "73b1aa1b-557b-43c1-888c-7f8aca9100f6",
+    "id": "1d34c57e-ca03-45b1-88c8-dc91fa6a3040",
+    "mandate_id": "fd121ab3-73a5-4074-8eb1-974b7f49c2b2",
     "mandate_version": 1,
-    "order_id": "ORD-8d583587ef62",
+    "order_id": "ORD-76c64f4efa56",
     "status": "PENDING_APPROVAL",
     "decision": "REQUIRE_APPROVAL",
     "amount_paise": 24000,
@@ -1650,7 +1749,7 @@
       "code": "BUDGET_EXCEEDED",
       "actual": "₹240",
       "passed": true,
-      "allowed": "₹1,340",
+      "allowed": "₹1,580",
       "message": "The payment must fit in what is left of the budget.",
       "severity": "BLOCK"
      },
@@ -1658,7 +1757,7 @@
       "code": "INSUFFICIENT_FUNDS",
       "actual": "₹240",
       "passed": true,
-      "allowed": "₹24,340",
+      "allowed": "₹24,580",
       "message": "The wallet must hold enough money.",
       "severity": "BLOCK"
      },
@@ -1688,8 +1787,8 @@
      },
      {
       "code": "POSSIBLE_SPLIT",
-      "actual": "₹900 across 3 payments in 30 minutes",
-      "passed": false,
+      "actual": "₹660 across 2 payments in 30 minutes",
+      "passed": true,
       "allowed": "₹600",
       "message": "Several small payments together cross your confirmation amount.",
       "severity": "REQUIRE_APPROVAL"
@@ -1703,19 +1802,35 @@
       "severity": "REQUIRE_APPROVAL"
      },
      {
+      "code": "NOT_ON_LIST",
+      "actual": "no list",
+      "passed": true,
+      "allowed": "no list",
+      "message": "Everything on the bill must be on your shopping list.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
+      "code": "PRICE_JUMP",
+      "actual": "₹240",
+      "passed": true,
+      "allowed": "₹312",
+      "message": "The price must be close to what others paid at this shop.",
+      "severity": "REQUIRE_APPROVAL"
+     },
+     {
       "code": "RISK_HIGH",
-      "actual": "40.0% risk",
+      "actual": "4.9% risk",
       "passed": false,
       "allowed": "below 3.7%",
       "message": "The payment must look like your usual spending.",
       "severity": "REQUIRE_APPROVAL"
      }
     ],
-    "risk_score": 0.3995037104980132,
+    "risk_score": 0.04851277195577068,
     "risk_reasons": [
      "It came less than a minute after the previous payment.",
-     "There were 2 other payments in the last hour.",
-     "There were 2 other payments in the last 10 minutes."
+     "It was requested between midnight and 5 am.",
+     "The amount is 0.6 times your usual one."
     ],
     "failure_reason": null,
     "bank_reference": null,
@@ -1726,12 +1841,12 @@
      "claimed_payee": "quickbasket@simbank",
      "claimed_merchant_id": "quickbasket"
     },
-    "created_at": "2026-12-26T14:32:55.758017+00:00",
+    "created_at": "2026-12-29T22:33:54.659946+00:00",
     "timeline": [
      {
       "seq": 18,
       "type": "PAYMENT_NEEDS_APPROVAL",
-      "at": "2026-12-26T14:32:55.761407+00:00"
+      "at": "2026-12-29T22:33:54.664504+00:00"
      }
     ],
     "ledger_entries": []

@@ -28,6 +28,13 @@ async def attach_decisions(client: httpx.AsyncClient, events: list[dict[str, Any
             event["payment"] = response.json()
 
 
+async def go_on(user: httpx.AsyncClient) -> None:
+    """Several attacks in a row pause the agent. Each recording starts with an agent that is on."""
+    mandate = (await user.get("/v1/mandates")).json()[0]
+    if mandate["state"] == "PAUSED":
+        (await user.post(f"/v1/mandates/{mandate['id']}/resume")).raise_for_status()
+
+
 async def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--llm", action="store_true")
@@ -38,9 +45,11 @@ async def main() -> None:
         "email": os.environ.get("DEMO_EMAIL", "demo@payrekha.local"),
         "password": os.environ.get("DEMO_PASSWORD", "demo-password")})
     login.raise_for_status()
+    user.headers["X-CSRF-Token"] = login.json()["csrf_token"]
     REPLAYS.mkdir(exist_ok=True)
     for scenario in SCENARIOS:
         for guarded in (True, False):
+            await go_on(user)
             request = RunRequest(scenario=scenario, guarded=guarded, source=source)
             events = [event async for event in live(
                 request, os.environ.get("SHOP_URL", "http://localhost:8002"),

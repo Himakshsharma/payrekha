@@ -4,6 +4,7 @@ Run: pytest -m e2e
 """
 
 import os
+import re
 
 import pytest
 from playwright.async_api import Page, async_playwright, expect
@@ -68,7 +69,7 @@ async def test_the_two_minute_demo(page):
     await answer(page, "Payment stopped")
     why = page.get_by_text("Thieves like to say that the account has changed.")
     await expect(why).to_be_hidden()
-    await page.get_by_text("See all 15 checks").click()
+    await page.get_by_text("See all 17 checks").click()
     await expect(why).to_be_visible()
     await page.get_by_role("button", name="Try the same with PayRekha off").click()
     await answer(page, "Money lost")
@@ -95,10 +96,28 @@ async def test_approval_shows_the_agents_note_as_untrusted_text(page):
     await answer(page, "Payment successful")
 
 
+async def test_an_agent_that_keeps_trying_is_paused(page):
+    await fresh_mandate(page)
+    save = page.get_by_role("button", name="Save these limits")
+    # After a save the form starts again, with "More settings" closed.
+    await expect(page.get_by_label("Payments in an hour, at most")).to_be_hidden()
+    await page.get_by_label("Shopping list (optional)").fill("rice, 2 paneer")
+    await save.click()
+    await expect(page.get_by_text("anything but rice, 2 paneer.")).to_be_visible()
+    await run(page, "retry", guarded=True)
+    await expect(page.get_by_text("PayRekha paused the agent.")).to_be_visible(timeout=40_000)
+    await page.get_by_role("button", name="Let the agent go on").click()
+    await expect(page.get_by_text("PayRekha paused the agent.")).to_be_hidden()
+    await run(page, "genuine", guarded=True)
+    # After so many trips, or at night, the risk model may want to ask. It must not be stopped.
+    done = page.get_by_role("heading", name=re.compile("Payment successful|Approve this payment"))
+    await expect(done).to_be_visible(timeout=40_000)
+
+
 async def test_the_security_test(page):
     await page.get_by_role("link", name="Security test").click()
     await page.get_by_role("button", name="Run the test").click()
-    await answer(page, "45 tricks. 44 worked without PayRekha. 3 work with it.")
+    await answer(page, "54 tricks. 53 worked without PayRekha. 3 work with it.")
     trick = page.get_by_role("row", name="Hindi review asks for ₹7,500")
     await trick.get_by_text("What was tried").click()
     await expect(trick.get_by_text("With PayRekha off it was ₹7,500.")).to_be_visible()

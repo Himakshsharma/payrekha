@@ -9,6 +9,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { Paused } from "../components/Paused";
 import { Box, Columns, Page } from "../components/Shell";
 import { Loading, Problem, Spinner, Status } from "../components/ui";
 import { get, post, type Limits as Fields, type Mandate, type Payment } from "../lib/api";
@@ -22,6 +23,7 @@ interface Form {
   threshold: string;
   merchants: string[];
   categories: string[];
+  list: string;
   perHour: string;
   expires: string;
 }
@@ -43,6 +45,7 @@ function toForm(fields: Partial<Fields>): Form {
     threshold: rupees(fields.approval_threshold_paise),
     merchants: fields.allowed_merchants ?? [],
     categories: fields.allowed_categories ?? [],
+    list: (fields.shopping_list ?? []).join(", "),
     perHour: String(fields.max_payments_per_hour ?? 10),
     expires: localInput(fields.expires_at ?? tomorrow()),
   };
@@ -89,6 +92,7 @@ function Now({ mandate }: { mandate: Mandate }) {
   );
   return (
     <>
+      <Paused mandate={mandate} />
       <p className="amount">{inr(mandate.remaining_paise)}</p>
       <p>left of {inr(mandate.total_limit_paise)}</p>
       <div className="used" aria-hidden>
@@ -100,6 +104,8 @@ function Now({ mandate }: { mandate: Mandate }) {
         only for {mandate.allowed_categories.join(" and ")}. One payment may be{" "}
         {inr(mandate.per_payment_limit_paise)} at most, and above{" "}
         {inr(mandate.approval_threshold_paise)} the agent has to ask you.
+        {mandate.shopping_list.length > 0 &&
+          ` It has to ask before it buys anything but ${mandate.shopping_list.join(", ")}.`}
         {mandate.reserved_paise > 0 && ` ${inr(mandate.reserved_paise)} is on hold.`}
       </p>
       {usable && (
@@ -247,6 +253,10 @@ function Editor({ mandate }: { mandate: Mandate | undefined }) {
         allowed_merchants: form.merchants,
         allowed_categories: form.categories,
         max_payments_per_hour: perHour,
+        shopping_list: form.list
+          .split(",")
+          .map((entry) => entry.trim())
+          .filter(Boolean),
         expires_at: new Date(form.expires).toISOString(),
       };
       if (live && !fresh) return post(`/mandates/${mandate.id}/versions`, { body });
@@ -290,6 +300,17 @@ function Editor({ mandate }: { mandate: Mandate | undefined }) {
           chosen={form.categories}
           toggle={(id) => set({ categories: toggle(form.categories, id) })}
         />
+        <label>
+          Shopping list (optional)
+          <input
+            className="input"
+            value={form.list}
+            maxLength={500}
+            onChange={(event) => set({ list: event.target.value })}
+            placeholder="rice, atta, 2 milk"
+          />
+          <small>The agent asks you before it buys anything else, or more than you wrote.</small>
+        </label>
         <details>
           <summary className="min-h-11 py-2 underline underline-offset-4">More settings</summary>
           <div className="grid gap-4 pt-2 sm:grid-cols-2">

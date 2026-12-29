@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { AllChecks, MainChecks } from "../components/Checks";
+import { Paused } from "../components/Paused";
 import { Box, Columns, Page } from "../components/Shell";
 import { StatementTable } from "../components/StatementTable";
 import { MarkIcon, Problem, Spinner, type Mark } from "../components/ui";
@@ -394,6 +395,7 @@ function Checked({
   more: ReactNode;
 }) {
   const { look, head, text } = verdict(payment);
+  const mandate = useMandates().data?.[0];
   const asks = payment.status === "PENDING_APPROVAL";
   const broken = payment.checks.filter((check) => !check.passed && check.severity === "BLOCK");
   const usedUp =
@@ -414,8 +416,9 @@ function Checked({
         </blockquote>
       )}
       {approval && <Answer approval={approval} />}
+      <Paused mandate={mandate} />
       <div className="flex flex-wrap gap-3 pt-3 empty:hidden">
-        {usedUp && (
+        {usedUp && mandate?.paused_by !== "GUARD" && (
           <Link className="button text-ink! no-underline" to="/limits">
             Set new limits
           </Link>

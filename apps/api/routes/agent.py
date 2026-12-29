@@ -28,7 +28,7 @@ async def my_mandate(agent: SignedAgent, state: AppState) -> Json:
         row = await session.get_one(Mandate, agent.active_mandate_id)
     return {
         "purpose": row.purpose, "allowed_merchants": row.allowed_merchants,
-        "allowed_categories": row.allowed_categories,
+        "allowed_categories": row.allowed_categories, "shopping_list": row.shopping_list,
         "remaining_paise": row.total_limit_paise - row.reserved_paise - row.captured_paise,
         "state": mandate_state(mandates.facts(row), datetime.now(UTC)),
     }
@@ -48,6 +48,8 @@ async def propose(
         DECISION_SECONDS.observe(time.perf_counter() - started)
         await state.events.publish(agent.user_id, "payment",
                                    {"id": response["payment_id"], "status": response["status"]})
+        if response["decision"] == "BLOCK":  # this may have paused the agent
+            await state.events.publish(agent.user_id, "mandate", {})
     return response
 
 

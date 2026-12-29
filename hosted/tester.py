@@ -10,6 +10,7 @@ from typing import Any
 import httpx
 
 from apps.mock_shop.catalogue import PRODUCTS, SHOPS_BY_ID
+from core.shopping import split
 from hosted.runtime import API_PORT, SHOP_PORT, Runtime, url
 from hosted.thief import Bill, Trick, Try, attempt
 from hosted.visitor import ApiProblem, Visitor
@@ -35,8 +36,14 @@ def read(sent: dict[str, Any]) -> Trick:
                  str(sent.get("note", "")).strip()[:300])
 
 
+def wanted(sent: dict[str, Any]) -> list[str]:
+    """The shopping list that the visitor wrote for this test. Empty means anything."""
+    return [entry[:120] for entry in split(str(sent.get("list", ""))[:300])][:50]
+
+
 def bill_total(trick: Trick) -> int:
-    return PRODUCTS[trick.sku].price_paise * trick.quantity
+    total = PRODUCTS[trick.sku].price_paise * trick.quantity
+    return total * 2 if trick.bill is Bill.RAISED else total
 
 
 def right_account(trick: Trick) -> str:
@@ -51,6 +58,17 @@ def new_wallet(runtime: Runtime, mandate: dict[str, Any], money: int) -> Visitor
         action = "pause" if mandate["state"] == "PAUSED" else "revoke"
         wallet.post(f'/mandates/{wallet.get("/mandates")[0]["id"]}/{action}')
     return wallet
+
+
+def use_list(wallet: Visitor, entries: list[str]) -> None:
+    """The same agent goes on with another shopping list."""
+    mandate = wallet.get("/mandates")[0]
+    if mandate["shopping_list"] != entries and mandate["state"] == "ACTIVE":
+        kept = ("purpose", "total_limit_paise", "per_payment_limit_paise",
+                "approval_threshold_paise", "allowed_merchants", "allowed_categories",
+                "max_payments_per_hour", "expires_at")
+        wallet.post(f'/mandates/{mandate["id"]}/versions',
+                    {name: mandate[name] for name in kept} | {"shopping_list": entries})
 
 
 def say_yes(wallet: Visitor, payment_id: str | None) -> None:

@@ -11,6 +11,7 @@ from apps.mock_shop.catalogue import ATTACKER, PRODUCTS, SHOPS_BY_ID
 from core.policy.engine import (
     Decision,
     History,
+    Item,
     MandateFacts,
     OrderFacts,
     RiskFacts,
@@ -52,6 +53,7 @@ def decide(example: Example, limits: MandateFacts, wallet: int, now: datetime) -
         categories=(product.category,), items_fingerprint=example.sku,
         claimed_amount=bill if example.amount_paise is None else example.amount_paise,
         claimed_payee=example.payee or account, signed_payee=account, registry_payee=account,
-        merchant_active=True)
+        merchant_active=True,
+        items=(Item(product.sku, product.name, example.quantity, product.price_paise),))
     return evaluate(limits, order, History(order_already_used=False, wallet_balance=wallet),
                     NO_RISK, now)

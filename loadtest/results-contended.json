@@ -1,72 +1,63 @@
 {
     "metrics": {
-        "http_req_waiting": {
-            "avg": 423.23395508656057,
-            "med": 350.11719,
-            "p(95)": 1097.4849725999998,
-            "p(99)": 1338.96552147,
-            "max": 1650.00218
+        "http_req_receiving": {
+            "avg": 8.542892047679999,
+            "med": 6.474587,
+            "p(95)": 21.22160345,
+            "p(99)": 32.214132230000075,
+            "max": 181.949266
         },
         "data_received": {
             "count": 2260625,
-            "rate": 16586.795800456326
-        },
-        "http_req_tls_handshaking": {
-            "p(99)": 0,
-            "max": 0,
-            "avg": 0,
-            "med": 0,
-            "p(95)": 0
-        },
-        "http_req_receiving": {
-            "p(95)": 16.535880949999992,
-            "p(99)": 28.5645825100001,
-            "max": 150.748596,
-            "avg": 6.326369375679989,
-            "med": 4.7645155
-        },
-        "vus_max": {
-            "value": 20,
-            "min": 20,
-            "max": 20
-        },
-        "http_req_blocked": {
-            "avg": 0.05033621184000046,
-            "med": 0.005386,
-            "p(95)": 0.012299199999999996,
-            "p(99)": 0.13605158000000087,
-            "max": 29.232822
-        },
-        "iteration_duration": {
-            "avg": 544.2307476476002,
-            "med": 428.48675549999996,
-            "p(95)": 1245.64614405,
-            "p(99)": 2175.242429850001,
-            "max": 2722.530086
-        },
-        "http_req_duration": {
-            "med": 355.90661950000003,
-            "p(95)": 1116.3035927999995,
-            "p(99)": 1362.9393093,
-            "max": 1661.587863,
-            "avg": 429.95879701439975
-        },
-        "http_reqs": {
-            "count": 6250,
-            "rate": 45.85788167115379
+            "rate": 12139.535514479054
         },
         "vus": {
-            "value": 16,
-            "min": 16,
+            "value": 7,
+            "min": 7,
             "max": 20
         },
-        "decisions": {
-            "count": 5000,
-            "rate": 36.686305336923034
+        "http_req_sending": {
+            "avg": 0.41618576671999835,
+            "med": 0.035577,
+            "p(95)": 2.560671849999998,
+            "p(99)": 7.26051533,
+            "max": 25.159344
+        },
+        "http_req_tls_handshaking": {
+            "avg": 0,
+            "med": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 0
         },
         "iterations": {
             "count": 5000,
-            "rate": 36.686305336923034
+            "rate": 26.849954137636836
+        },
+        "http_req_connecting": {
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 32.624622,
+            "avg": 0.04046897552,
+            "med": 0
+        },
+        "http_req_waiting": {
+            "p(95)": 1251.6949705999996,
+            "p(99)": 1436.4625937100004,
+            "max": 1779.504778,
+            "avg": 577.7314922820811,
+            "med": 467.969824
+        },
+        "decisions": {
+            "count": 5000,
+            "rate": 26.849954137636836
+        },
+        "http_req_blocked": {
+            "avg": 0.06198593455999959,
+            "med": 0.006877,
+            "p(95)": 0.013074449999999986,
+            "p(99)": 0.14264411000000068,
+            "max": 32.674164
         },
         "checks": {
             "passes": 6250,
@@ -76,64 +67,73 @@
             },
             "value": 1
         },
-        "http_req_duration{expected_response:true}": {
-            "avg": 429.95879701439975,
-            "med": 355.90661950000003,
-            "p(95)": 1116.3035927999995,
-            "p(99)": 1362.9393093,
-            "max": 1661.587863
-        },
-        "http_req_connecting": {
-            "avg": 0.03186703696,
-            "med": 0,
-            "p(95)": 0,
-            "p(99)": 0,
-            "max": 25.139622
-        },
-        "http_req_sending": {
-            "p(95)": 3.0897446499999965,
-            "p(99)": 6.079248110000004,
-            "max": 23.336305,
-            "avg": 0.39847255215999966,
-            "med": 0.0280475
+        "vus_max": {
+            "min": 20,
+            "max": 20,
+            "value": 20
         },
         "data_sent": {
             "count": 4621250,
-            "rate": 33907.31770765111
+            "rate": 24816.070111710844
         },
         "http_req_failed": {
             "passes": 0,
             "fails": 6250,
             "value": 0
+        },
+        "http_req_duration": {
+            "p(95)": 1269.5581171999997,
+            "p(99)": 1454.87423751,
+            "max": 1792.741188,
+            "avg": 586.6905700964809,
+            "med": 474.594248
+        },
+        "iteration_duration": {
+            "p(99)": 2343.19527237,
+            "max": 2851.001941,
+            "avg": 742.829526631402,
+            "med": 556.9427295,
+            "p(95)": 1668.3713174500008
+        },
+        "http_reqs": {
+            "count": 6250,
+            "rate": 33.562442672046046
+        },
+        "http_req_duration{expected_response:true}": {
+            "p(99)": 1454.87423751,
+            "max": 1792.741188,
+            "avg": 586.6905700964809,
+            "med": 474.594248,
+            "p(95)": 1269.5581171999997
         }
     },
     "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
         "groups": {},
         "checks": {
                 "answered with 200": {
+                    "fails": 0,
+                    "name": "answered with 200",
                     "path": "::answered with 200",
                     "id": "92eeb568bcf6f093348645f5d016c808",
-                    "passes": 5000,
-                    "fails": 0,
-                    "name": "answered with 200"
+                    "passes": 5000
                 },
                 "a retry returns the same payment": {
+                    "name": "a retry returns the same payment",
+                    "path": "::a retry returns the same payment",
                     "id": "8a1c597695c834a90fc69aaee2a8f9d7",
                     "passes": 625,
-                    "fails": 0,
-                    "name": "a retry returns the same payment",
-                    "path": "::a retry returns the same payment"
+                    "fails": 0
                 },
                 "a used order is blocked": {
+                    "fails": 0,
                     "name": "a used order is blocked",
                     "path": "::a used order is blocked",
                     "id": "b08a2ebe61d6a356e8c9feca57531239",
-                    "passes": 625,
-                    "fails": 0
+                    "passes": 625
                 }
-            },
-        "name": "",
-        "path": "",
-        "id": "d41d8cd98f00b204e9800998ecf8427e"
+            }
     }
 }

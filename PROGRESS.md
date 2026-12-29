@@ -16,8 +16,10 @@
 | 9 Proof and polish | Done. CI also builds the Docker stack and runs the browser tests |
 | 10 Deploy | Done: <https://payrekha.streamlit.app>, a smaller interface on the same engine. See decision 0009 |
 
-The interface follows a net banking site: Payments, Limits, Statement and Security test. See decision
-0014.
+Version 2 added a shopping list, a price check, an automatic pause, a Python client and an MCP server. See
+decision 0016 and [CHANGELOG.md](CHANGELOG.md).
+
+The interface follows a net banking site. See decision 0014.
 
 In the hosted version, a visitor can write any payment under "Try it". See decisions 0011 and 0015.
 

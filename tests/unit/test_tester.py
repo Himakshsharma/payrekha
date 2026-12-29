@@ -58,7 +58,7 @@ def compared(order=ORDER, limits=LIMITS, past=(), used=False):
 
 def test_both_sides_of_an_honest_payment():
     sides = compared()
-    assert len(sides) == 15
+    assert len(sides) == 17
     assert sides["PAYEE_MISMATCH"] == ("quickbasket@simbank", "quickbasket@simbank")
     assert sides["MERCHANT_NOT_ALLOWED"] == ("QuickBasket", "FreshKart, QuickBasket")
     assert sides["PER_PAYMENT_LIMIT"] == ("₹349", "Up to ₹1,500")

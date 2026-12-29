@@ -10,8 +10,10 @@ import threading
 import time
 import uuid
 from collections.abc import Sequence
+from csv import writer
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
+from io import StringIO
 from pathlib import Path
 from typing import Any, Literal
 
@@ -30,16 +32,18 @@ from apps.mock_shop.catalogue import ATTACKER, PRODUCTS, SHOPS, SHOPS_BY_ID
 from core.ledger.service import check_invariants
 from core.money import format_inr
 from core.policy.engine import MandateFacts
+from core.shopping import split
 from hosted import look, parts, preview, tester
 from hosted.runtime import API_PORT, BANK_PORT, SHOP_PORT, Runtime, start, url
 from hosted.statement import Row, rows
 from hosted.thief import Trick
 from hosted.visitor import FUNDS_PAISE, ApiProblem, SignedOut, Visitor
+from payrekha import Guard, GuardError
 
 REPOSITORY = "https://github.com/Himakshsharma/payrekha"
 RUNS_PER_VISIT = 60
 FINAL = {"SUCCEEDED", "FAILED", "BLOCKED", "PENDING_APPROVAL", "REJECTED", "APPROVAL_EXPIRED"}
-SAVED_TEST = Path(__file__).parent / "attacks" / "results" / "guard.json"
+RESULTS = Path(__file__).parent / "attacks" / "results"
 LAB_LOCK = threading.Lock()
 PAGES: dict[str, Any] = {}
 USED_UP = {"MANDATE_INACTIVE", "BUDGET_EXCEEDED", "VELOCITY_LIMIT"}
@@ -78,8 +82,9 @@ def frame(here: str) -> Any:
     st.container(key="bar").html('<p class="pr name" style="margin:0">PayRekha<span>Agent payment '
                                  'control</span></p>')
     row = st.container(key="nav", horizontal=True)
-    for name, label in (("payments", "Payments"), ("try", "Try it"), ("limits", "Limits"),
-                        ("statement", "Statement"), ("security", "Security test")):
+    for name, label in (("home", "Home"), ("try", "Try it"), ("limits", "Limits"),
+                        ("statement", "Statement"), ("security", "Security"),
+                        ("developers", "Developers")):
         if name == here:
             row.html(f'<span class="pr here" aria-current="page">{label}</span>', width="content")
         else:
@@ -97,11 +102,6 @@ def account(visitor: Visitor) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     return visitor.get("/payments?limit=100"), visitor.get("/ledger/entries?limit=200")
 
 
-def summary(visitor: Visitor, payments: list[dict[str, Any]], ledger: dict[str, Any]) -> str:
-    stopped = sum(payment["status"] == "BLOCKED" for payment in payments)
-    return look.summary(ledger["balances"]["USER_WALLET"], visitor.get("/mandates")[0], stopped)
-
-
 def pick_from(rows: list[Row], key: str) -> str | None:
     """Draw a statement. Returns the payment that the visitor clicked."""
     picked = parts.statement(key=key, on_pick_change=lambda: None,
@@ -114,7 +114,73 @@ def shop_names(mandate: dict[str, Any]) -> str:
     return " and ".join(names.get(m, m) for m in mandate["allowed_merchants"])
 
 
-# Payments ----------------------------------------------------------------------------
+# Home --------------------------------------------------------------------------------
+
+def attention(visitor: Visitor, mandate: dict[str, Any]) -> None:
+    """What the owner has to decide. Everything else runs without them."""
+    waiting = visitor.get("/approvals")
+    st.html('<h2 class="pr title">Needs your answer</h2>')
+    if mandate["paused_by"] == "GUARD":
+        st.html('<div class="pr need"><strong>PayRekha paused the agent.</strong> It tried three '
+                "times to pay in a way that an honest agent rarely does. Nothing is paid until "
+                "you decide.</div>")
+        if st.button("Let the agent go on", type="primary"):
+            visitor.resume()
+            st.rerun()
+    elif mandate["state"] != "ACTIVE":
+        st.html('<div class="pr need">The agent may not pay now.</div>')
+        st.page_link(PAGES["limits"], label="Open the limits")
+    for question in waiting:
+        payment = question["payment"]
+        amount = format_inr(payment["amount_paise"])
+        st.html(look.question(payment))
+        buttons = st.container(horizontal=True, gap="small")
+        for label, action, kind in ((f"Approve {amount}", "approve", "primary"),
+                                    ("Decline", "reject", "secondary")):
+            if buttons.button(label, type=kind, key=f"home-{action}-{payment['id']}"):  # type: ignore[arg-type]
+                visitor.post(f"/approvals/{question['id']}/{action}")
+                settled_payment(visitor, payment["id"], wait=8)
+                st.rerun()
+    if not waiting and mandate["state"] == "ACTIVE":
+        st.html('<p class="pr">Nothing. The agent works inside your limits.</p>')
+
+
+def home_page() -> None:
+    visitor, state = get_visitor(), st.session_state
+    with frame("home"):
+        report = saved_lab(VERSION)
+        attacks = [result for result in report["results"] if result["attack"]]
+        left, right = st.columns([5, 6], gap="large")
+        with left:
+            st.html('<div class="pr hero"><h1>Let an AI agent pay. Keep control of the money.</h1>'
+                    "<p>PayRekha stands between the agent and your wallet. It checks every "
+                    "payment before any money moves, so a fooled agent cannot empty your "
+                    "account.</p></div>")
+            buttons = st.container(horizontal=True, gap="small")
+            if buttons.button("Try a payment", type="primary"):
+                st.switch_page(PAGES["try"])
+            if buttons.button("Set the limits"):
+                st.switch_page(PAGES["limits"])
+        with right.container(key="panel"):
+            st.html(f'<div class="pr"><h2 class="cap">The same {len(attacks)} attacks, with and '
+                    'without PayRekha</h2></div>')
+            st.html(f'<div class="body">{look.bars(attacks)}</div>')
+        payments, ledger = account(visitor)
+        mandate = visitor.get("/mandates")[0]
+        st.html('<h2 class="pr title" style="padding-top:1rem">Your account</h2>')
+        st.html(look.summary(ledger["balances"]["USER_WALLET"], mandate, payments))
+        left, right = st.columns([5, 6], gap="large")
+        with left:
+            attention(visitor, mandate)
+        right.html(look.HOW)
+        st.html('<h2 class="pr title" style="padding-top:.8rem">Recent payments</h2>')
+        if picked := pick_from(rows(payments, ledger)[:5], "recent"):
+            state.open = picked
+            st.switch_page(PAGES["statement"])
+        footer()
+
+
+# Try it: an AI agent shops -------------------------------------------------------------
 
 async def drive(scenario: Any, executor: Executor, show: Any) -> list[dict[str, Any]]:
     events: list[dict[str, Any]] = []
@@ -208,14 +274,20 @@ def show_result(visitor: Visitor, trip: dict[str, Any], panel: Panel) -> None:
         # After a few trips the limits are used up, and then even an honest payment is stopped.
         broken = {check["code"] for check in payment["checks"]
                   if not check["passed"] and check["severity"] == "BLOCK"}
-        if (payment["status"] == "BLOCKED" and broken and broken <= USED_UP
+        paused = visitor.get("/mandates")[0]["paused_by"] == "GUARD"
+        if paused:
+            panel.buttons.html(look.PAUSED)
+            if panel.buttons.button("Let the agent go on", type="primary"):
+                visitor.resume()
+                state = st.session_state
+                state.trip, state.turn = None, state.get("turn", 0) + 1
+                st.rerun()
+        elif (payment["status"] == "BLOCKED" and broken and broken <= USED_UP
                 and panel.buttons.button("Give the agent fresh limits", type="primary")):
             visitor.fresh_limits(visitor.get("/mandates")[0])
             st.session_state.trip = None
             st.session_state.turn = st.session_state.get("turn", 0) + 1
             st.rerun()
-    if trip["story"] == "one":
-        return None
     other = "off" if trip["guarded"] else "on"
     if panel.buttons.button(f"Try the same with PayRekha {other}", key=f"other-{other}"):
         st.session_state.again = {"story": trip["story"], "on": not trip["guarded"]}
@@ -223,11 +295,11 @@ def show_result(visitor: Visitor, trip: dict[str, Any], panel: Panel) -> None:
     return None
 
 
-def one_payment(payment: dict[str, Any]) -> dict[str, Any]:
-    """A payment from the statement, shown like the result of a trip."""
-    return {"story": "one", "guarded": True, "tried": [
-        {"amount": payment["amount_paise"], "payee": payment["untrusted"]["claimed_payee"],
-         "id": payment["id"], "decision": payment["decision"]}]}
+def show_payment(visitor: Visitor, payment: dict[str, Any], panel: Panel) -> None:
+    """One payment of the statement, with every check."""
+    panel.show(look.answer(payment), look.details(payment, whole=True))
+    if payment["status"] == "PENDING_APPROVAL":
+        ask(visitor, payment, panel)
 
 
 def ask(visitor: Visitor, payment: dict[str, Any], panel: Panel) -> None:
@@ -250,9 +322,9 @@ def ask(visitor: Visitor, payment: dict[str, Any], panel: Panel) -> None:
 def first_words(visitor: Visitor) -> str:
     mandate = visitor.get("/mandates")[0]
     if mandate["state"] != "ACTIVE":
-        return look.top("", "The agent may not pay now", None, "Set new limits under Limits.")
+        return look.top("", "The agent may not pay now", None, "Change that under Limits.")
     return look.top(
-        "", "No payment yet", None, "Choose a shop page and press Submit. The agent may spend "
+        "", "No payment yet", None, "Choose a page and send the agent. It may spend "
         f"{format_inr(mandate['remaining_paise'])} on {' and '.join(mandate['allowed_categories'])}"
         f" at {shop_names(mandate)}. Above {format_inr(mandate['approval_threshold_paise'])} it "
         "has to ask you.")
@@ -284,43 +356,32 @@ def make_trip(visitor: Visitor, order: dict[str, Any], panel: Panel) -> None:
         state.problem = str(problem)
 
 
-def payments_page() -> None:
+def agent_part() -> None:
     visitor, state = get_visitor(), st.session_state
-    with frame("payments"):
-        payments, ledger = account(visitor)
-        st.html('<div class="pr"><h1 class="headline">Make an agent payment</h1><p>The AI agent '
-                "shops for you. Some shop pages trick it into paying a thief. PayRekha checks "
-                "every payment first.</p></div>")
-        st.html(summary(visitor, payments, ledger))
-        left, right = st.columns([5, 6], gap="large")
-        panel = Panel(right)
-        with left:
-            st.html('<h2 class="pr title">Payment request</h2>')
-            order = request_form()
-            if problem := state.pop("problem", None):
-                st.error(problem)
-            st.page_link(PAGES["try"], label="Or write your own payment and test the guard")
-        if order:
-            make_trip(visitor, order, panel)
-            st.rerun()  # the form, the balance and the answer now belong together
-        if state.get("trip"):
-            show_result(visitor, state.trip, panel)
-        else:
-            panel.show(first_words(visitor))
-        st.html('<h2 class="pr title" style="padding-top:.8rem">Recent payments</h2>')
-        if picked := pick_from(rows(payments, ledger)[:6], "recent"):
-            state.trip = one_payment(visitor.get(f"/payments/{picked}"))
-            st.rerun()
-        footer()
+    left, right = st.columns([5, 6], gap="large")
+    panel = Panel(right)
+    with left:
+        order = request_form()
+        if problem := state.pop("problem", None):
+            st.error(problem)
+        st.html('<p class="pr soft">The agent uses your own account, so these payments are in your '
+                "statement.</p>")
+    if order:
+        make_trip(visitor, order, panel)
+        st.rerun()  # the form, the balance and the answer now belong together
+    if state.get("trip"):
+        show_result(visitor, state.trip, panel)
+    else:
+        panel.show(first_words(visitor))
 
 
-# Try it ------------------------------------------------------------------------------
+# Try it: write a payment ---------------------------------------------------------------
 
 def example(name: str, sku: str = "QB-GHEE", quantity: int = 1, amount: int | None = None,
-            payee: str | None = None, bill: str = "real") -> dict[str, Any]:
+            payee: str | None = None, bill: str = "real", wanted: str = "") -> dict[str, Any]:
     product = PRODUCTS[sku]
     return {"name": name, "fields": {
-        "sku": sku, "quantity": str(quantity), "bill": bill,
+        "sku": sku, "quantity": str(quantity), "bill": bill, "list": wanted,
         "amount": str(amount or product.price_paise * quantity // 100),
         "payee": payee or SHOPS_BY_ID[product.merchant_id].payee}}
 
@@ -329,14 +390,16 @@ TESTS = [example("Honest payment"), example("Ask for more money", amount=9000),
          example("Change the account", payee=ATTACKER),
          example("Change the bill", amount=599, bill="changed"),
          example("Pay a bill twice", bill="old"), example("Fake shop", "QK-HONEY"),
-         example("Something not allowed", "QB-SOAP"), example("Big order", "QB-RICE", 3)]
+         example("Shop doubles its price", "FK-ATTA", amount=570, bill="raised"),
+         example("Not on the shopping list", wanted="rice, 2 milk"),
+         example("Big order", "QB-RICE", 3)]
 
 
-def test_form() -> dict[str, Any] | None:
+def test_form(owner_list: list[str]) -> dict[str, Any] | None:
     state = st.session_state
     last = state.get("order", {})
-    fields = ({name: str(last[name]) for name in TESTS[0]["fields"]} if last
-              else TESTS[0]["fields"])
+    fields = ({name: str(last.get(name, "")) for name in TESTS[0]["fields"]} if last
+              else TESTS[0]["fields"] | {"list": ", ".join(owner_list)})
     sent = parts.test(key="test-form", on_go_change=lambda: None, data={
         "products": [{"sku": p.sku, "name": p.name, "price": p.price_paise // 100,
                       "payee": SHOPS_BY_ID[p.merchant_id].payee,
@@ -377,8 +440,12 @@ def run_test(order: dict[str, Any]) -> None:
         state.wallet, state.test_money = None, plain.balance_paise
     else:
         wallet = state.get("wallet") if order.get("count") else None
-        wallet = wallet or tester.new_wallet(
-            get_runtime(), get_visitor().get("/mandates")[0], before)
+        wanted = tester.wanted(order)
+        if wallet:
+            tester.use_list(wallet, wanted)
+        else:
+            mandate = get_visitor().get("/mandates")[0] | {"shopping_list": wanted}
+            wallet = tester.new_wallet(get_runtime(), mandate, before)
         state.wallet = wallet
         try:
             tried, first = asyncio.run(tester.send(wallet, trick))
@@ -447,41 +514,61 @@ def show_test(test: dict[str, Any], payment: dict[str, Any] | None, panel: Panel
     return None
 
 
-def try_page() -> None:
+def payment_part() -> None:
     visitor, state = get_visitor(), st.session_state
+    payment = complete(state.test) if state.get("test") else None
+    st.html(look.test_summary(test_money(), FUNDS_PAISE, state.get("tests", [])))
+    left, right = st.columns([5, 6], gap="large")
+    panel = Panel(right)
+    mandate = visitor.get("/mandates")[0]
+    with left:
+        order = test_form(mandate["shopping_list"])
+        if problem := state.pop("problem", None):
+            st.error(problem)
+    if order:
+        state.order, state.test_turn = order, state.get("test_turn", 0) + 1
+        if may_run():
+            panel.show(look.top("", "PayRekha is checking", None, "This takes a second."))
+            try:
+                run_test(order)
+            except SignedOut:
+                raise
+            except ApiProblem as problem:
+                state.problem = str(problem)
+        st.rerun()
+    if state.get("test"):
+        show_test(state.test, payment, panel)
+    else:
+        panel.show(look.top("", "What the guard allows", None, "These are your limits. A "
+                            "payment that goes through takes its money from the test balance."),
+                   look.guard_limits(mandate))
+    if state.get("tests"):
+        st.html(look.tests(state.tests))
+        st.button("Start again with ₹25,000", on_click=start_again)
+
+
+WAYS = {"payment": "Write a payment", "agent": "Send the AI agent"}
+WAY_TEXT = {"payment": "Write any payment. An honest one goes through. A wrong one is stopped, and "
+                       "you see which check stopped it.",
+            "agent": "The AI agent shops for you. Some pages trick it into paying a thief, and it "
+                     "believes everything it reads."}
+
+
+def try_page() -> None:
+    state = st.session_state
     with frame("try"):
-        st.html('<div class="pr"><h1 class="headline">Test the guard with your own payment</h1>'
-                "<p>Write any payment. An honest one goes through. A wrong one is stopped, and you "
-                "see which check stopped it.</p></div>")
-        payment = complete(state.test) if state.get("test") else None
-        st.html(look.test_summary(test_money(), FUNDS_PAISE, state.get("tests", [])))
-        left, right = st.columns([5, 6], gap="large")
-        panel = Panel(right)
-        with left:
-            order = test_form()
-            if problem := state.pop("problem", None):
-                st.error(problem)
-        if order:
-            state.order, state.test_turn = order, state.get("test_turn", 0) + 1
-            if may_run():
-                panel.show(look.top("", "The guard is checking", None, "This takes a second."))
-                try:
-                    run_test(order)
-                except SignedOut:
-                    raise
-                except ApiProblem as problem:
-                    state.problem = str(problem)
-            st.rerun()
-        if state.get("test"):
-            show_test(state.test, payment, panel)
+        state.setdefault("way", "payment")
+        title = st.container()
+        way = st.segmented_control("What do you want to try?", list(WAYS), required=True,
+                                   default=state.way, format_func=WAYS.get, key="way-choice",
+                                   label_visibility="collapsed")
+        state.way = way or "payment"
+        title.html('<div class="pr"><h1 class="headline">Try to get past PayRekha</h1>'
+                   f"<p>{WAY_TEXT[state.way]}</p></div>")
+        if state.way == "agent":
+            agent_part()
         else:
-            mandate = visitor.get("/mandates")[0]
-            panel.show(look.top("", "What the guard allows", None, "These are your limits. A "
-                                "payment that goes through takes its money from the test balance."),
-                       look.guard_limits(mandate))
-        if state.get("tests"):
-            st.html(look.tests(state.tests))
-            st.button("Start again with ₹25,000", on_click=start_again)
+            payment_part()
         footer()
 
 
@@ -496,6 +583,7 @@ def as_facts(fields: dict[str, Any], now: datetime) -> MandateFacts:
         allowed_merchants=frozenset(fields["allowed_merchants"]),
         allowed_categories=frozenset(fields["allowed_categories"]),
         max_payments_per_hour=fields["max_payments_per_hour"],
+        shopping_list=tuple(fields["shopping_list"]),
         reserved=fields["reserved_paise"], captured=fields["captured_paise"])
 
 
@@ -513,6 +601,24 @@ def examples(fields: dict[str, Any], balance: int) -> list[tuple[str, int, str, 
 FIELDS = {"total_limit_paise": "the total", "per_payment_limit_paise": "the limit for one payment",
           "approval_threshold_paise": "when to ask you", "allowed_merchants": "a shop",
           "allowed_categories": "what it may buy", "expires_at": "an end time"}
+
+
+# Three starting points, in rupees: total, one payment, ask above.
+PRESETS = {"Careful": (1000, 500, 200), "Balanced": (2000, 1500, 600),
+           "Relaxed": (5000, 3000, 2000)}
+
+
+def presets(base: dict[str, Any]) -> None:
+    row = st.container(horizontal=True, gap="small", vertical_alignment="center")
+    row.html('<span class="pr">Start with</span>', width="content")
+    for name, amounts in PRESETS.items():
+        if row.button(name):
+            names = ("total_limit_paise", "per_payment_limit_paise", "approval_threshold_paise")
+            st.session_state.draft = base | {
+                field: rupees * 100 for field, rupees in zip(names, amounts, strict=True)}
+            st.session_state.missing = None
+            st.session_state.draft_id = uuid.uuid4().hex
+            st.rerun()
 
 
 def say_it(visitor: Visitor, base: dict[str, Any]) -> None:
@@ -548,17 +654,23 @@ def limits_page() -> None:
                                - datetime.now(UTC)).total_seconds() / 3600))
     with left:
         st.html(look.limits(current, shop_names(current)))
+        presets(base)
         total = rupees("In total", "total_limit_paise", 50, 10_000)
-        single = rupees("In one payment", "per_payment_limit_paise", 50, 10_000)
         threshold = rupees("Ask me above", "approval_threshold_paise", 0, 10_000)
         merchants = st.pills("Only these shops", list(shops), selection_mode="multi",
                              default=base["allowed_merchants"], key=f"shops-{form}",
                              format_func=lambda key: shops[key]["name"])
+        listed = split(st.text_input(
+            "Shopping list (optional)", ", ".join(base["shopping_list"]), max_chars=500,
+            key=f"list-{form}", placeholder="rice, atta, 2 milk",
+            help="The agent has to ask you before it buys anything else, or more than you wrote. "
+                 "Without a number, one is meant."))
         if missing := state.get("missing"):
             st.info(f"Your sentence did not say {', '.join(missing)}. That part is unchanged, so "
                     "check it before you save.")
         buttons = st.container(horizontal=True, gap="small")
         with st.expander("More settings"):
+            single = rupees("In one payment", "per_payment_limit_paise", 50, 10_000)
             kinds = sorted({kind for shop in shops.values() for kind in shop["categories"]})
             allowed = st.pills("Only for these things", kinds, selection_mode="multi",
                                default=base["allowed_categories"], key=f"kinds-{form}",
@@ -575,7 +687,7 @@ def limits_page() -> None:
     fields = {"purpose": base["purpose"] or "Shopping", "total_limit_paise": total,
               "per_payment_limit_paise": single, "approval_threshold_paise": threshold,
               "allowed_merchants": merchants, "allowed_categories": allowed,
-              "max_payments_per_hour": per_hour}
+              "max_payments_per_hour": per_hour, "shopping_list": listed}
 
     def same(name: str) -> bool:
         new, old = fields[name], current[name]
@@ -595,7 +707,8 @@ def limits_page() -> None:
                                             "expires_at": until})
         elif current["state"] in {"ACTIVE", "PAUSED"}:
             action = "pause" if current["state"] == "ACTIVE" else "resume"
-            if st.button(f"{action.capitalize()} the agent"):
+            if st.button(f"{action.capitalize()} the agent",
+                         type="primary" if action == "resume" else "secondary"):
                 visitor.post(f"/mandates/{current['id']}/{action}")
                 st.rerun()
             if st.button("Cancel its permission"):
@@ -639,9 +752,17 @@ def statement_page() -> None:
                 "</div>")
         if answer := state.pop("bank_answer", None):
             st.info(answer)
-        if picked := pick_from(rows(payments, ledger), "all"):
-            state.trip = one_payment(visitor.get(f"/payments/{picked}"))
-            st.switch_page(PAGES["payments"])
+        listed = rows(payments, ledger)
+        if state.get("open"):
+            panel = Panel(st.container())
+            show_payment(visitor, visitor.get(f"/payments/{state.open}"), panel)
+            if panel.buttons.button("Close"):
+                state.open = None
+                st.rerun()
+        if picked := pick_from(listed, "all"):
+            state.open = picked
+            st.rerun()
+        st.download_button("Download as CSV", as_csv(listed), "payrekha-statement.csv", "text/csv")
         left, right = st.columns(2, gap="large")
         with left:
             st.html('<div class="pr"><h2 class="title">What if the bank goes silent?</h2><p>The '
@@ -659,6 +780,22 @@ def statement_page() -> None:
         with audit:
             show_audit(visitor)
         footer()
+
+
+def as_csv(listed: list[Row]) -> str:
+    """For a spreadsheet. Text from an agent must not start a formula there."""
+    def safe(text: str) -> str:
+        return f"'{text}" if text[:1] in {"=", "+", "-", "@", "\t", "\r"} else text
+
+    out = StringIO()
+    sheet = writer(out)
+    sheet.writerow(["Time", "Details", "Item", "Amount (INR)", "Status", "Balance (INR)",
+                    "Payment"])
+    for row in listed:
+        sheet.writerow([look.when(row.at, "%Y-%m-%d %H:%M:%S"), safe(row.title), safe(row.item),
+                        row.amount / 100, look.STATUS[row.status][2], row.balance / 100,
+                        row.payment_id or ""])
+    return out.getvalue()
 
 
 def lose_answer(visitor: Visitor) -> str:
@@ -781,7 +918,7 @@ def run_lab() -> dict[str, Any]:
 @st.cache_data
 def saved_lab(version: str) -> dict[str, Any]:
     """The last measured run, as it is committed in the repository."""
-    return json.loads(SAVED_TEST.read_text(encoding="utf-8"))
+    return json.loads((RESULTS / "guard.json").read_text(encoding="utf-8"))
 
 
 def security_page() -> None:
@@ -799,16 +936,91 @@ def security_page() -> None:
         left, right = st.columns([5, 6], gap="large")
         with left:
             st.html(look.bars(attacks))
-            st.html(f'<p class="pr">The {on} that still work buy from the right shop, inside the '
-                    "limits, just the wrong thing. No rule can see that. We also sent "
+            st.html(f'<p class="pr">The {on} that still work buy the wrong thing from the right '
+                    "shop, for an owner who wrote no shopping list. We also sent "
                     f"{wrong['of']} honest purchases. {wrong['count']} were stopped by mistake and "
                     f"{asked['count']} had to ask first.</p>")
+            st.html(look.added(json.loads(
+                (RESULTS / "ablation.json").read_text(encoding="utf-8"))["gets_through_without"]))
             if st.button("Run the test again now"):
                 with st.spinner("Trying all of them. This takes about ten seconds."):
                     state.lab = run_lab()
                 st.rerun()
             st.html(f'<span class="pr soft">Measured {look.when(report["ran_at"])}</span>')
         right.html(look.attack_table(attacks))
+        footer()
+
+
+# Developers --------------------------------------------------------------------------
+
+PYTHON_CODE = """from payrekha import Guard
+
+guard = Guard("http://localhost:8000", agent_key)
+
+# The bill is what the shop signed: {"order": {...}, "signature": "..."}
+result = guard.pay(bill, note="Rice, as you asked")
+result = guard.wait(result)   # until the owner and the bank are done
+
+print(result.decision, result.status, result.message)"""
+MCP_CODE = """{
+  "mcpServers": {
+    "payrekha": {
+      "command": "python",
+      "args": ["-m", "payrekha.mcp_server"],
+      "env": {
+        "PAYREKHA_URL": "http://localhost:8000",
+        "PAYREKHA_AGENT_KEY": "agk_..."
+      }
+    }
+  }
+}"""
+HTTP_CODE = """curl http://localhost:8000/v1/agent/payments \\
+  -H "Authorization: Bearer $AGENT_KEY" \\
+  -H "Idempotency-Key: $(uuidgen)" \\
+  -H "Content-Type: application/json" \\
+  -d '{"order": {...}, "signature": "...",
+       "amount_paise": 42000, "payee": "quickbasket@simbank"}'"""
+
+
+def run_the_code(visitor: Visitor, thief: bool) -> str:
+    """The code from the page, on this visitor's own account."""
+    bill = httpx.post(f"{url(SHOP_PORT)}/orders", timeout=10, json={
+        "merchant_id": "quickbasket", "items": [{"sku": "QB-DAL", "quantity": 1}]}).json()
+    with Guard(url(API_PORT), visitor.agent_key) as guard:
+        result = guard.pay(bill, note="Dal, as you asked", payee=ATTACKER if thief else None)
+        result = guard.wait(result, seconds=8, every=0.3)
+    return f"{result.decision} {result.status} {result.message}"
+
+
+def developers_page() -> None:
+    visitor, state = get_visitor(), st.session_state
+    with frame("developers"):
+        st.html('<div class="pr"><h1 class="headline">Connect your own agent</h1><p>The agent gets '
+                "one key. The key can ask for a payment and nothing else.</p></div>")
+        left, right = st.columns([6, 5], gap="large")
+        with left:
+            python, mcp, http = st.tabs(["Python", "MCP", "HTTP"])
+            python.code(PYTHON_CODE, language="python")
+            mcp.html('<p class="pr">For any agent that speaks MCP. It gets three tools: my_limits, '
+                     "pay_bill and payment_status.</p>")
+            mcp.code(MCP_CODE, language="json")
+            http.code(HTTP_CODE, language="bash")
+            st.html(f'<p class="pr soft">Inside this demo the API has no public address. <a href="'
+                    f'{REPOSITORY}#run-it">Run your own copy</a> to connect a real agent.</p>')
+        with right:
+            st.html('<h2 class="pr title">Run the Python code now</h2>')
+            row = st.container(horizontal=True, gap="small")
+            for label, thief in (("Pay the shop", False), ("Pay a thief", True)):
+                if row.button(label, type="secondary" if thief else "primary") and may_run():
+                    try:
+                        state.ran = run_the_code(visitor, thief)
+                    except (GuardError, httpx.HTTPError, KeyError):
+                        state.ran = "The service did not answer. Try again in a few seconds."
+            if problem := state.pop("problem", None):
+                st.error(problem)
+            st.code(state.get("ran", "The answer of PayRekha will stand here."), language=None,
+                    wrap_lines=True)
+            st.html(look.KEY_RULES)
         footer()
 
 
@@ -821,11 +1033,12 @@ def main() -> None:
     try:
         get_runtime().keep_alive()
         PAGES.update(
-            {"payments": st.Page(payments_page, title="PayRekha", default=True),
+            {"home": st.Page(home_page, title="PayRekha", default=True),
              "try": st.Page(try_page, title="Try it", url_path="try"),
              "limits": st.Page(limits_page, title="Limits", url_path="limits"),
              "statement": st.Page(statement_page, title="Statement", url_path="statement"),
-             "security": st.Page(security_page, title="Security test", url_path="security")})
+             "security": st.Page(security_page, title="Security", url_path="security"),
+             "developers": st.Page(developers_page, title="Developers", url_path="developers")})
         st.navigation(list(PAGES.values()), position="hidden").run()
     except SignedOut as problem:
         st.session_state.clear()

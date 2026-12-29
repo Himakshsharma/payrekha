@@ -1,8 +1,8 @@
 """Mandates: creating, versioning, pausing and revoking."""
 
 import uuid
-from dataclasses import asdict, dataclass
-from datetime import datetime
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import insert, select
@@ -25,6 +25,7 @@ class Limits:
     max_payments_per_hour: int
     valid_from: datetime
     expires_at: datetime
+    shopping_list: list[str] = field(default_factory=list)
 
     def as_json(self) -> dict[str, Any]:
         data = asdict(self)
@@ -46,6 +47,7 @@ def facts(mandate: Mandate) -> MandateFacts:
         max_payments_per_hour=mandate.max_payments_per_hour,
         reserved=mandate.reserved_paise,
         captured=mandate.captured_paise,
+        shopping_list=tuple(mandate.shopping_list),
     )
 
 
@@ -162,5 +164,14 @@ async def change_status(
             409, "INVALID_STATE", f"Cannot {action} a mandate that is {mandate.status}."
         )
     mandate.status = target
+    mandate.paused_by = "OWNER" if action == "pause" else None
+    if action == "resume":  # the owner looked at it, so earlier attempts no longer count
+        mandate.watched_since = datetime.now(UTC)
     await chain.append(session, mandate.id, event, {})
     return mandate
+
+
+async def pause_by_guard(session: AsyncSession, mandate: Mandate, attempts: int) -> None:
+    """Stop an agent that keeps trying what an honest one never does. The caller has the lock."""
+    mandate.status, mandate.paused_by = "PAUSED", "GUARD"
+    await chain.append(session, mandate.id, "AGENT_PAUSED_BY_GUARD", {"attempts": attempts})

@@ -92,6 +92,9 @@ class Mandate(Base):
     valid_from: Mapped[datetime]
     expires_at: Mapped[datetime]
     status: Mapped[str] = mapped_column(default="ACTIVE")
+    shopping_list: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+    paused_by: Mapped[str | None]  # OWNER or GUARD
+    watched_since: Mapped[datetime] = mapped_column(server_default=func.now())
     reserved_paise: Mapped[int] = paise(0)
     captured_paise: Mapped[int] = paise(0)
     created_at: Mapped[datetime] = created()
@@ -105,6 +108,17 @@ class MandateVersion(Base):
     version: Mapped[int] = mapped_column(primary_key=True)
     limits: Mapped[dict[str, Any]]
     created_at: Mapped[datetime] = created()
+
+
+class PriceSeen(Base):
+    """What one unit cost at a shop. It has no customer in it. Rows are only added."""
+
+    __tablename__ = "prices_seen"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    merchant_id: Mapped[str] = mapped_column(ForeignKey("merchants.id"))
+    sku: Mapped[str]
+    unit_price_paise: Mapped[int] = paise()
+    seen_at: Mapped[datetime] = created()
 
 
 class Payment(Base):

@@ -1,6 +1,6 @@
 """Copy measured numbers from result files into the README. Nothing is typed by hand.
 
-Sources: attacks/results/guard.json, loadtest/results-*.json, ml/artifacts/metrics.json
+Sources: attacks/results/*.json, loadtest/results-*.json, ml/artifacts/metrics.json
 """
 
 import json
@@ -36,6 +36,17 @@ def attack_block() -> str:
     ])
 
 
+def ablation_block() -> str:
+    names = {"shopping_list": "Shopping list", "price_check": "Usual price",
+             "automatic_pause": "Automatic pause"}
+    report = load("attacks/results/ablation.json")
+    return "\n".join([
+        "| Protection switched off | More attacks that take money |", "|---|---|",
+        *(f"| {names[name]} | {len(cases)} ({', '.join(cases)}) |"
+          for name, cases in report["gets_through_without"].items()),
+        "", f"Measured on {report['ran_at'][:10]} with `python -m attacks.ablation`."])
+
+
 def load_block() -> str:
     rows = ["| Load test | Requests | Requests per second | Median | p95 | Failed |",
             "|---|---|---|---|---|---|"]
@@ -63,7 +74,8 @@ def model_block() -> str:
 
 def main() -> None:
     text = README.read_text(encoding="utf-8")
-    for name, block in (("attacks", attack_block()), ("load", load_block()),
+    for name, block in (("attacks", attack_block()), ("ablation", ablation_block()),
+                        ("load", load_block()),
                         ("model", model_block())):
         start, end = f"<!-- {name}:start -->", f"<!-- {name}:end -->"
         before, rest = text.split(start)

@@ -22,7 +22,7 @@ Redis carries rate-limit counters and live events only. If it stops, payments st
 4. One transaction then does everything that matters:
    1. inserts the idempotency record, so a parallel request with the same key waits here;
    2. locks the mandate row and the wallet, and reads fresh history;
-   3. runs all 15 rules and saves the payment with every rule result;
+   3. runs all 17 rules and saves the payment with every rule result;
    4. if allowed: reserves the budget, posts wallet to clearing, writes the audit event and adds an
       outbox job.
 5. The worker claims the job in a short transaction, checks the mandate once more, and calls the

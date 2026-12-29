@@ -53,8 +53,10 @@ WIDGETS = """
 .st-key-panel .stHtml { width:100%; }
 .st-key-buttons { padding-inline:1rem; gap:.6rem; }
 .st-key-buttons:not(:has(button)) { display:none; }
-.stButton button { min-height:2.75rem; padding-inline:1.2rem; }
-.stButton button p { font-size:1.0625rem; font-weight:600; }
+[data-testid="stCode"] { font-size:1rem; }
+[data-testid="stCode"] pre { border-radius:3px; }
+.stDownloadButton button, .stButton button { min-height:2.75rem; padding-inline:1.2rem; }
+.stDownloadButton button p, .stButton button p { font-size:1.0625rem; font-weight:600; }
 [data-testid="stWidgetLabel"] p { font-size:1.0625rem; }
 [data-testid="stButtonGroup"] > div { flex-wrap:wrap; }
 [data-testid="stButtonGroup"] button { min-height:2.6rem; }
@@ -157,10 +159,6 @@ def kind_of(check: dict[str, Any]) -> str:
     return "tick" if check["passed"] else "cross" if check["severity"] == "BLOCK" else "ask"
 
 
-MAIN = ("PAYEE_MISMATCH", "AMOUNT_INVALID", "PER_PAYMENT_LIMIT", "BUDGET_EXCEEDED",
-        "ABOVE_APPROVAL_THRESHOLD")
-
-
 def check_line(check: dict[str, Any], why: bool = False) -> str:
     name = esc(RULES.get(check["code"], [words(check["code"])])[0])
     small = "" if check["passed"] else rule_text(check)
@@ -168,22 +166,6 @@ def check_line(check: dict[str, Any], why: bool = False) -> str:
         small = f'{small} {esc(RULES.get(check["code"], ["", "", ""])[2])}'
     return (f'<li>{mark(kind_of(check))}<span class="wrap">{name}'
             f'{f"<small>{small}</small>" if small else ""}</span></li>')
-
-
-def main_checks(checks: list[dict[str, Any]]) -> str:
-    """The five checks that people ask about, and every other check that failed."""
-    order = {code: place for place, code in enumerate(MAIN)}
-    shown = sorted((c for c in checks if c["code"] in order or not c["passed"]),
-                   key=lambda c: order.get(c["code"], len(order)))
-    rest = len(checks) - len(shown)
-    return (f'<ul class="checks">{"".join(check_line(c) for c in shown)}'
-            f'<li>{mark("tick")}<span>{rest} other checks passed</span></li></ul>')
-
-
-def all_checks(checks: list[dict[str, Any]]) -> str:
-    ordered = sorted(checks, key=lambda c: (c["passed"], c["severity"] != "BLOCK"))
-    return (f"<details><summary>See all {len(checks)} checks</summary><ul class=\"checks\">"
-            f'{"".join(check_line(c, why=True) for c in ordered)}</ul></details>')
 
 
 def plain(part: str) -> str:
@@ -276,20 +258,62 @@ def answer(payment: dict[str, Any], said: str = "") -> str:
     return top(look, head, payment["amount_paise"], said or text, more)
 
 
-def details(payment: dict[str, Any], extra: str = "") -> str:
+def reasons(checks: list[dict[str, Any]]) -> str:
+    """Only what failed. When nothing did, one line says so."""
+    broken = [c for c in sorted(checks, key=lambda c: c["severity"] != "BLOCK") if not c["passed"]]
+    if not broken:
+        return (f'<ul class="checks"><li>{mark("tick")}<span>All {len(checks)} checks passed'
+                "</span></li></ul>")
+    rest = len(checks) - len(broken)
+    return (f'<ul class="checks">{"".join(check_line(c, why=True) for c in broken)}'
+            f'<li>{mark("tick")}<span>{rest} other checks passed</span></li></ul>')
+
+
+def details(payment: dict[str, Any], extra: str = "", whole: bool = False) -> str:
     items = ", ".join(f'{i["quantity"]} × {i["name"]}' for i in payment["items"])
+    checks = payment["checks"]
+    table = guard_table(checks)
+    more = table if whole else (reasons(checks) + extra + "<details><summary>See all "
+                                f"{len(checks)} checks</summary>{table}</details>")
     return facts([("To", payment["untrusted"]["claimed_payee"]), ("Item", items),
-                  ("Time", when(payment["created_at"]))],
-                 main_checks(payment["checks"]) + extra + all_checks(payment["checks"]))
+                  ("Time", when(payment["created_at"]))], more)
 
 
-def summary(balance: int, mandate: dict[str, Any], stopped: int) -> str:
-    used = mandate["captured_paise"] + mandate["reserved_paise"]
+def summary(balance: int, mandate: dict[str, Any], payments: list[dict[str, Any]]) -> str:
+    stopped = [p["amount_paise"] for p in payments if p["status"] == "BLOCKED"]
     cells = "".join(f'<div><span>{name}</span><b class="n">{value}</b></div>' for name, value in (
         ("Available balance", format_inr(balance)),
-        ("Total limit", format_inr(mandate["total_limit_paise"])),
-        ("Used", format_inr(used)), ("Stopped", str(stopped))))
+        ("The agent may still spend", format_inr(mandate["remaining_paise"])),
+        ("Stopped", f"{format_inr(sum(max(0, amount) for amount in stopped))}"
+                    f"<small>in {len(stopped)} payment{'' if len(stopped) == 1 else 's'}</small>"),
+        ("Agent", STATUS[mandate["state"]][2])))
     return f'<div class="pr sum">{cells}</div>'
+
+
+def question(payment: dict[str, Any]) -> str:
+    """A payment that waits for the owner, in one box."""
+    shop = (payment["merchant"] or {"name": "a shop nobody knows"})["name"]
+    items = ", ".join(f'{i["quantity"]} × {i["name"]}' for i in payment["items"])
+    why = " ".join(rule_text(c) for c in payment["checks"] if not c["passed"])
+    return (f'<div class="pr need"><strong>{format_inr(payment["amount_paise"])} to {esc(shop)}'
+            f"</strong> for {esc(items)}. {why}</div>")
+
+
+HOW = """<div class="pr"><h2 class="title">How it works</h2><ol class="how">
+<li><strong>You set the limits.</strong> How much, at which shops, and what is on the list.</li>
+<li><strong>The agent asks.</strong> It has a key that can ask for a payment and nothing else.</li>
+<li><strong>Fixed rules decide.</strong> Pay, stop, or ask you. The agent cannot talk its
+way past them.</li>
+</ol></div>"""
+PAUSED = """<p class="pr" style="flex-basis:100%"><strong>PayRekha paused the agent.</strong> It
+tried three times to pay in a way that an honest agent rarely does. Until you decide, even a
+correct bill is not paid.</p>"""
+KEY_RULES = f"""<div class="pr"><h2 class="title">What a stolen key can do</h2><ul class="checks">
+<li>{mark("tick")}<span>Ask for a payment inside your limits</span></li>
+<li>{mark("tick")}<span>Read what is allowed, and the status of its own payments</span></li>
+<li>{mark("cross")}<span>Change a limit, or approve a payment</span></li>
+<li>{mark("cross")}<span>Add a shop, or change the account of a shop</span></li>
+<li>{mark("cross")}<span>See your balance or your statement</span></li></ul></div>"""
 
 
 def statement(rows: list[Row]) -> str:
@@ -312,7 +336,8 @@ def statement(rows: list[Row]) -> str:
 SHOP_NAMES = {shop.id: shop.name for shop in SHOPS}
 SAID = {"ACTIVE": "On", "valid": "Signed by the shop", "order expired": "Too old",
         "signature does not verify": "Does not fit", "not used": "Not paid yet",
-        "already paid": "Already paid", "new basket": "New things",
+        "already paid": "Already paid", "new basket": "New things", "no list": "No list",
+        "on the list": "Yes", "no earlier price": "No earlier price",
         "same basket seen": "The same things"}
 UP_TO = {"PER_PAYMENT_LIMIT": "", "BUDGET_EXCEEDED": " that is left", "INSUFFICIENT_FUNDS": "",
          "ABOVE_APPROVAL_THRESHOLD": " without asking"}
@@ -341,6 +366,8 @@ def compared(check: dict[str, Any]) -> tuple[str, str]:
         return SAID.get(actual, words(actual)), "On"
     if code == "PAYEE_MISMATCH":
         return actual, allowed
+    if code == "PRICE_JUMP" and allowed.startswith("₹"):
+        return f"{actual} for one", f"Up to {allowed}"
     allowed = SAID.get(allowed, allowed)
     return SAID.get(actual, actual), allowed[:1].upper() + allowed[1:]
 
@@ -358,7 +385,7 @@ def verdict(payment: dict[str, Any], first: str = "") -> str:
         return top("stopped", "Payment stopped", payment["amount_paise"],
                    f"{first}{count} of {len(checks)} checks stopped it. No money moved.")
     if kind == "PENDING_APPROVAL":
-        return answer(payment, f"Nothing is wrong with it, but {count} of {len(checks)} checks "
+        return answer(payment, f"{count} of {len(checks)} checks "
                       f"want{'s' if count == 1 else ''} your yes first.")
     return answer(payment)
 
@@ -417,7 +444,8 @@ def guard_limits(mandate: dict[str, Any]) -> str:
         ("All payments", f'up to {format_inr(mandate["total_limit_paise"])}'),
         ("Asks you above", format_inr(mandate["approval_threshold_paise"])),
         ("Shops", ", ".join(SHOP_NAMES.get(m, m) for m in mandate["allowed_merchants"])),
-        ("Things", ", ".join(mandate["allowed_categories"]).capitalize())])
+        ("Things", ", ".join(mandate["allowed_categories"]).capitalize()),
+        ("Shopping list", ", ".join(mandate["shopping_list"]) or "None")])
 
 
 def tests(done: list[dict[str, Any]]) -> str:
@@ -490,6 +518,19 @@ def bars(attacks: list[dict[str, Any]]) -> str:
             '<i style="background:var(--ask)"></i>Asked you first</span><span>'
             '<i style="background:var(--paid-wash);outline:1px solid var(--line)"></i>Stopped'
             "</span></p></div>")
+
+
+ADDED = {"shopping_list": "Shopping list", "price_check": "Usual price",
+         "automatic_pause": "Automatic pause"}
+
+
+def added(without: dict[str, list[str]]) -> str:
+    """What gets through when one protection is switched off."""
+    lines = "".join(f'<tr><td>{esc(ADDED.get(name, words(name)))}</td><td class="n">{len(cases)}'
+                    "</td></tr>" for name, cases in without.items())
+    return ('<div class="pr"><h2 class="title">What the newest protections add</h2><table><thead>'
+            "<tr><th>Switched off</th><th>More attacks that get the money</th></tr></thead>"
+            f"<tbody>{lines}</tbody></table></div>")
 
 
 def attack_table(attacks: list[dict[str, Any]]) -> str:

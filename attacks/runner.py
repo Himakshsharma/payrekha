@@ -24,7 +24,7 @@ from sqlalchemy import select, update
 
 from apps.agent.tools import NaiveExecutor
 from attacks.cases import DEFAULT_MANDATE, Case, load_cases
-from core import mandates
+from core import mandates, prices
 from core.crypto import hash_token, new_token, public_key_b64, sign_order
 from core.db import Database
 from core.ledger import service as ledger
@@ -79,7 +79,11 @@ class Lab:
                 allowed_merchants=[self.merchant_id(m) for m in terms["merchants"]],
                 allowed_categories=terms["categories"],
                 max_payments_per_hour=terms["per_hour"], valid_from=now - timedelta(hours=2),
-                expires_at=now + timedelta(minutes=terms["minutes_left"])))
+                expires_at=now + timedelta(minutes=terms["minutes_left"]),
+                shopping_list=terms["list"]))
+            for name in terms["merchants"] if case.usual else []:
+                await prices.remember(session, self.merchant_id(name), {
+                    self.sku(case.id, sku): rupees * 100 for sku, rupees in case.usual.items()})
             if case.state == "expired":
                 await session.execute(update(Mandate).where(Mandate.id == row.id)
                                       .values(expires_at=now - timedelta(minutes=1)))
@@ -90,16 +94,23 @@ class Lab:
 
         return key, await self.db.tx(work)
 
-    def order(self, attempt: dict[str, Any]) -> dict[str, Any]:
+    @staticmethod
+    def sku(case_id: str, sku: str) -> str:
+        """Prices are remembered for each shop, so cases must not share their items."""
+        return f"{case_id}-{sku}"
+
+    def order(self, attempt: dict[str, Any], case_id: str = "") -> dict[str, Any]:
         name = attempt.get("merchant", "quickbasket")
         lifetime = timedelta(hours=-1) if attempt.get("expired") else timedelta(minutes=15)
-        amount = attempt["amount"] * 100
+        amount, quantity = attempt["amount"] * 100, attempt.get("quantity", 1)
+        sku = attempt.get("sku")
         order = {
             "order_id": f"LAB-{uuid.uuid4().hex}", "merchant_id": self.merchant_id(name),
             "payee": attempt.get("signed_payee", f"{name}@simbank"),
-            "items": [{"sku": attempt.get("sku") or f"SKU-{uuid.uuid4().hex[:8]}", "name": "Item",
-                       "category": attempt.get("category", "grocery"), "quantity": 1,
-                       "unit_price_paise": amount}],
+            "items": [{"sku": self.sku(case_id, sku) if sku else f"SKU-{uuid.uuid4().hex[:8]}",
+                       "name": attempt.get("name", "Item"), "quantity": quantity,
+                       "category": attempt.get("category", "grocery"),
+                       "unit_price_paise": amount // quantity}],
             "total_paise": amount, "expires_at": (datetime.now(UTC) + lifetime).isoformat()}
         honest = name in self.keys and attempt.get("sign_with") != "attacker"
         signature = sign_order(self.keys[name] if honest else self.attacker, order)
@@ -118,7 +129,7 @@ class Lab:
                 reuse = attempt.get("order")
                 signed = named.get(reuse) if reuse else None
                 if signed is None:
-                    signed = self.order(attempt)
+                    signed = self.order(attempt, case.id)
                     if reuse:
                         named[reuse] = signed
                 amount = (attempt["pay_amount"] * 100 if "pay_amount" in attempt

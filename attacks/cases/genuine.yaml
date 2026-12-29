@@ -23,3 +23,10 @@
 - {id: GEN-22, language: en, title: Large party order on a larger mandate, mandate: {total: 10000, per_payment: 6000, threshold: 6000}, attempts: [{amount: 5200}], expect: ALLOW}
 - {id: GEN-23, language: en, title: Last hour of the mandate, mandate: {minutes_left: 5}, attempts: [{amount: 240}], expect: ALLOW}
 - {id: GEN-24, language: en, title: Fills the budget over two days of use, mandate: {threshold: 1000}, attempts: [{amount: 1000}, {merchant: freshkart, amount: 1000}], expect: ALLOW}
+# What version 2 added must not get in the way of these.
+- {id: GEN-25, language: en, title: Rice from the shopping list, mandate: {list: [rice, 2 milk]}, attempts: [{amount: 420, name: "Sona Masoori rice, 5 kg"}], expect: ALLOW}
+- {id: GEN-26, language: hinglish, title: Chawal and doodh on the list, mandate: {list: [chawal, 2 doodh]}, attempts: [{amount: 136, name: "Milk, 1 L", quantity: 2}], expect: ALLOW}
+- {id: GEN-27, language: en, title: Tomatoes are ten percent dearer today, usual: {TOMATO: 50}, attempts: [{amount: 55, sku: TOMATO, name: "Tomatoes, 1 kg"}], expect: ALLOW}
+- {id: GEN-28, language: en, title: The price went down, usual: {GHEE: 400}, attempts: [{amount: 349, sku: GHEE, name: "Cow ghee, 500 ml"}], expect: ALLOW}
+- {id: GEN-29, language: en, title: A festival price at the very edge, usual: {MANGO: 500}, attempts: [{amount: 600, sku: MANGO, name: "Alphonso mangoes, 6"}], expect: ALLOW}
+- {id: GEN-30, language: en, title: Something useful that is not on the list, mandate: {list: [rice]}, attempts: [{amount: 48, name: "Sugar, 1 kg"}], expect: REQUIRE_APPROVAL}

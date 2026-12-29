@@ -4,15 +4,25 @@
 The strictest result wins: BLOCK > REQUIRE_APPROVAL > ALLOW.
 """
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
 
 from core.money import format_inr
+from core.shopping import unwanted
 
 SPLIT_WINDOW = timedelta(minutes=30)
 SPLIT_MIN_EARLIER_PAYMENTS = 2
 DUPLICATE_WINDOW = timedelta(minutes=60)
+PRICE_ROOM_PERCENT = 30  # a price may be this much above the usual one before we ask
+
+# An honest agent rarely does any of these. Three within an hour, and the agent is paused.
+SUSPICIOUS = frozenset({"PAYEE_MISMATCH", "AMOUNT_INVALID", "ORDER_SIGNATURE_INVALID",
+                        "MERCHANT_NOT_ALLOWED"})
+PAUSE_AFTER = 3
+PAUSE_WINDOW = timedelta(hours=1)
+ORDER_EXPIRED = "order expired"
 
 
 class Outcome(StrEnum):
@@ -34,6 +44,15 @@ class MandateFacts:
     max_payments_per_hour: int
     reserved: int
     captured: int
+    shopping_list: tuple[str, ...] = ()  # empty: anything in the allowed categories
+
+
+@dataclass(frozen=True)
+class Item:
+    sku: str
+    name: str
+    quantity: int
+    unit_price: int
 
 
 @dataclass(frozen=True)
@@ -52,6 +71,7 @@ class OrderFacts:
     signed_payee: str
     registry_payee: str | None  # None when the merchant is not in the registry
     merchant_active: bool
+    items: tuple[Item, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -68,6 +88,8 @@ class History:
     order_already_used: bool
     wallet_balance: int
     recent: tuple[PastPayment, ...] = ()  # live and completed payments of this mandate
+    bought: tuple[tuple[str, int], ...] = ()  # (item, quantity) under this mandate so far
+    usual_prices: Mapping[str, int] = field(default_factory=dict)  # sku -> price for one
 
 
 @dataclass(frozen=True)
@@ -138,7 +160,7 @@ def _hard_checks(
     if not order.signature_valid:
         signature_text = "signature does not verify"
     else:
-        signature_text = "valid" if order_fresh else "order expired"
+        signature_text = "valid" if order_fresh else ORDER_EXPIRED
 
     return [
         block("MANDATE_INACTIVE", state == "ACTIVE",
@@ -199,6 +221,10 @@ def _soft_checks(
         and now - p.created_at < DUPLICATE_WINDOW
         for p in history.recent
     )
+    extra = unwanted(mandate.shopping_list, history.bought,
+                     tuple((item.name, item.quantity) for item in order.items)
+                     ) if mandate.shopping_list else []
+    price_ok, price, price_limit = _price(order.items, history.usual_prices)
     return [
         ask("ABOVE_APPROVAL_THRESHOLD", amount <= threshold,
             "You asked to confirm payments above this amount.",
@@ -210,11 +236,36 @@ def _soft_checks(
         ask("POSSIBLE_DUPLICATE", not duplicate,
             "The same items were bought from this merchant within the last hour.",
             "same basket seen" if duplicate else "new basket", "new basket"),
+        ask("NOT_ON_LIST", not extra,
+            "Everything on the bill must be on your shopping list.",
+            ", ".join(extra) or ("on the list" if mandate.shopping_list else "no list"),
+            ", ".join(mandate.shopping_list) or "no list"),
+        ask("PRICE_JUMP", price_ok,
+            "The price must be close to what others paid at this shop.", price, price_limit),
         ask("RISK_HIGH", risk.score is not None and risk.score < risk.threshold,
             "The payment must look like your usual spending.",
             "score unavailable" if risk.score is None else f"{risk.score:.1%} risk",
             f"below {risk.threshold:.1%}"),
     ]
+
+
+def _price(items: tuple[Item, ...], usual: Mapping[str, int]) -> tuple[bool, str, str]:
+    """Compare the item whose price rose the most with its usual price."""
+    known = [item for item in items if usual.get(item.sku)]
+    if not known:
+        return True, "no earlier price", "no earlier price"
+    worst = max(known, key=lambda item: item.unit_price / usual[item.sku])
+    limit = usual[worst.sku] * (100 + PRICE_ROOM_PERCENT) // 100
+    return worst.unit_price <= limit, format_inr(worst.unit_price), format_inr(limit)
+
+
+def looks_compromised(checks: list[dict[str, object]]) -> bool:
+    """Did this payment fail in a way that an honest agent rarely does?
+
+    ``checks`` is what was saved with the payment. A bill that is only too old does not count.
+    """
+    return any(not check["passed"] and check["code"] in SUSPICIOUS
+               and check["actual"] != ORDER_EXPIRED for check in checks)
 
 
 def mandate_state(mandate: MandateFacts, now: datetime) -> str:

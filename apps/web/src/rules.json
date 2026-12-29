@@ -69,6 +69,16 @@
     "The same things were bought within the last hour.",
     "It may be a mistake to buy the same things twice in an hour, so you are asked."
   ],
+  "NOT_ON_LIST": [
+    "On your shopping list",
+    "{actual} is not on your list, or is more than you wrote.",
+    "The right shop can still sell the wrong thing. Your list says what you really want."
+  ],
+  "PRICE_JUMP": [
+    "Usual price",
+    "{actual} for one is too much. Up to {allowed} is usual here.",
+    "A real shop can also ask too much. PayRekha remembers what this item cost before at this shop."
+  ],
   "RISK_HIGH": [
     "Looks like your shopping",
     "This is not how you usually spend ({actual}).",

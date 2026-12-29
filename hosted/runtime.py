@@ -23,6 +23,7 @@ from typing import Any, TypeVar
 import httpx
 from sqlalchemy.dialects.postgresql import insert
 
+from core import prices
 from core.config import Settings, get_settings
 from core.db import Database
 from core.models import Merchant
@@ -117,8 +118,10 @@ def wait_until_ready(address: str, seconds: float = 60) -> None:
 async def register_merchants(db: Database) -> None:
     async with httpx.AsyncClient() as client:
         rows = (await client.get(f"{url(SHOP_PORT)}/merchant-keys")).json()
+        products = (await client.get(f"{url(SHOP_PORT)}/products")).json()
     async with db.sessions() as session, session.begin():
         await session.execute(insert(Merchant), rows)
+        await prices.remember_list(session, products)
 
 
 def start() -> Runtime:

@@ -106,7 +106,7 @@ async def test_agent_view_hides_what_helps_an_attacker(app, db):
     async with agent(app, world) as client:
         shown = (await client.get("/v1/agent/mandate")).json()
         assert set(shown) == {"purpose", "allowed_merchants", "allowed_categories",
-                              "remaining_paise", "state"}
+                              "remaining_paise", "shopping_list", "state"}
         blocked = await client.post("/v1/agent/payments", json=body(world, amount_paise=1),
                                     headers={"Idempotency-Key": new_key()})
         assert blocked.status_code == 200

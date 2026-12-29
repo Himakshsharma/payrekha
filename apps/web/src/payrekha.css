@@ -143,6 +143,52 @@
   font-weight: 700;
 }
 
+.sum small {
+  font-weight: 400;
+}
+
+/* The first page: what this is, what needs an answer, and how it works. */
+.hero h1 {
+  color: var(--ink);
+  font-size: 2.35rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.hero p {
+  font-size: 1.1875rem;
+  max-width: 34rem;
+  padding-top: 0.8rem;
+}
+.need {
+  background: var(--ask-wash);
+  border: 1px solid var(--ask);
+  padding: 0.7rem 1rem;
+}
+.pr .how {
+  counter-reset: step;
+  display: grid;
+  gap: 0.7rem;
+  list-style: none;
+  margin: 0;
+  padding: 0.6rem 0 0;
+}
+.how li {
+  counter-increment: step;
+  display: grid;
+  font-size: inherit;
+  grid-template-columns: 2.1rem 1fr;
+}
+.how li::before {
+  color: var(--blue);
+  content: counter(step);
+  font-size: 1.35rem;
+  font-weight: 700;
+  grid-row: span 2;
+  line-height: 1.1;
+}
+
 /* The payment request. */
 .trip {
   display: grid;

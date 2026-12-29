@@ -6,16 +6,16 @@ Nothing in this module talks to the network.
 
 import logging
 import uuid
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, insert, select
+from sqlalchemy import ScalarResult, func, insert, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core import mandates
+from core import mandates, prices
 from core.audit import chain
 from core.crypto import canonical_json, sha256_hex, verify_order
 from core.db import Database, constraint_name
@@ -39,15 +39,19 @@ from core.payments.state import (
     move,
 )
 from core.policy.engine import (
+    PAUSE_AFTER,
+    PAUSE_WINDOW,
     Check,
     Decision,
     History,
+    Item,
     OrderFacts,
     Outcome,
     PastPayment,
     RiskFacts,
     agent_message,
     evaluate,
+    looks_compromised,
     mandate_state,
 )
 from core.risk.features import PastPurchase, RiskInput, compute
@@ -92,6 +96,8 @@ def order_facts(proposal: Proposal, merchant: Merchant | None) -> OrderFacts:
         signed_payee=order["payee"],
         registry_payee=merchant.payee if merchant else None,
         merchant_active=merchant is not None and merchant.status == "ACTIVE",
+        items=tuple(Item(i["sku"], i["name"], i["quantity"], i["unit_price_paise"])
+                    for i in order["items"]),
     )
 
 
@@ -120,7 +126,7 @@ class PaymentService:
     ) -> tuple[dict[str, Any], bool]:
         """Return the agent's response and whether it was a replay of an earlier one."""
         request_hash = proposal.request_hash()
-        risk = await self._score(agent_id, proposal)  # before any lock is taken
+        risk, usual = await self._look_up(agent_id, proposal)  # before any lock is taken
 
         async def work(session: AsyncSession) -> tuple[dict[str, Any], bool]:
             # A concurrent request with the same key waits here until the first one commits.
@@ -132,7 +138,7 @@ class PaymentService:
             )
             if inserted is None:
                 return await self._saved_response(session, agent_id, key, request_hash), True
-            response = await self._decide(session, agent_id, proposal, risk)
+            response = await self._decide(session, agent_id, proposal, risk, usual)
             record = await session.get_one(IdempotencyRecord, (agent_id, key))
             record.response = response
             return response, False
@@ -152,7 +158,8 @@ class PaymentService:
         return record.response
 
     async def _decide(
-        self, session: AsyncSession, agent_id: uuid.UUID, proposal: Proposal, risk: RiskResult
+        self, session: AsyncSession, agent_id: uuid.UUID, proposal: Proposal, risk: RiskResult,
+        usual: dict[str, int],
     ) -> dict[str, Any]:
         agent = await session.get_one(Agent, agent_id)
         if agent.active_mandate_id is None:
@@ -161,7 +168,8 @@ class PaymentService:
         now = datetime.now(UTC)
         merchant = await session.get(Merchant, proposal.order["merchant_id"])
         facts = order_facts(proposal, merchant)
-        history = await self._history(session, mandate, proposal.order, now)
+        history = replace(await self._history(session, mandate, proposal.order, now),
+                          usual_prices=usual)
         decision = evaluate(
             mandates.facts(mandate), facts, history, RiskFacts(risk.score, risk.threshold), now
         )
@@ -172,7 +180,7 @@ class PaymentService:
             if constraint_name(exc) != "one_live_payment_per_order":
                 raise
             # Another mandate used the same order between our check and our insert.
-            used = History(True, history.wallet_balance, history.recent)
+            used = replace(history, order_already_used=True)
             decision = evaluate(
                 mandates.facts(mandate), facts, used, RiskFacts(risk.score, risk.threshold), now
             )
@@ -187,12 +195,28 @@ class PaymentService:
             await self._audit(session, payment, "PAYMENT_NEEDS_APPROVAL")
         else:
             await self._audit(session, payment, "PAYMENT_BLOCKED")
+            await self._pause_if_attacked(session, mandate, now)
         return {
             "payment_id": str(payment.id),
             "status": payment.status,
             "decision": payment.decision,
             "message": agent_message(decision.outcome),
         }
+
+    async def _pause_if_attacked(
+        self, session: AsyncSession, mandate: Mandate, now: datetime
+    ) -> None:
+        """The third suspicious attempt within an hour pauses the agent until the owner looks."""
+        if mandate.status != "ACTIVE":
+            return
+        since = max(mandate.watched_since, now - PAUSE_WINDOW)
+        stopped: ScalarResult[list[Any]] = await session.scalars(
+            select(Payment.checks).where(
+                Payment.mandate_id == mandate.id, Payment.status == "BLOCKED",
+                Payment.created_at > since))
+        attempts = sum(looks_compromised(checks) for checks in stopped)
+        if attempts >= PAUSE_AFTER:
+            await mandates.pause_by_guard(session, mandate, attempts)
 
     async def _save(
         self, session: AsyncSession, mandate: Mandate, merchant: Merchant | None,
@@ -243,6 +267,15 @@ class PaymentService:
         rows = await session.scalars(recent)
         # One wallet can serve several mandates, so the mandate lock alone is not enough.
         wallet = await ledger.lock_accounts(session, mandate.user_id, (ledger.WALLET,))
+        bought: list[tuple[str, int]] = []
+        if mandate.shopping_list:
+            earlier = select(Payment.order_body).where(
+                Payment.mandate_id == mandate.id, Payment.status.in_(COUNTS_AS_ATTEMPT))
+            if exclude is not None:
+                earlier = earlier.where(Payment.id != exclude)
+            bodies: ScalarResult[dict[str, Any]] = await session.scalars(earlier)
+            bought = [(item["name"], item["quantity"])
+                      for body in bodies for item in body["items"]]
         return History(
             order_already_used=bool(await session.scalar(used)),
             wallet_balance=wallet[ledger.WALLET].balance_paise,
@@ -251,6 +284,7 @@ class PaymentService:
                             p.created_at, p.user_approved or p.status == "PENDING_APPROVAL")
                 for p in rows
             ),
+            bought=tuple(bought),
         )
 
     async def _authorize(self, session: AsyncSession, mandate: Mandate, payment: Payment) -> None:
@@ -260,6 +294,9 @@ class PaymentService:
         await ledger.post(session, "PAYMENT_AUTHORIZED", payment.user_id, payment.amount_paise,
                           payment_id=payment.id)
         await self._audit(session, payment, "PAYMENT_AUTHORIZED")
+        assert payment.merchant_id is not None
+        await prices.remember(session, payment.merchant_id, {
+            item["sku"]: item["unit_price_paise"] for item in payment.order_body["items"]})
         await session.execute(insert(OutboxJob).values(kind="BANK_PAY", target_id=payment.id))
 
     async def _audit(
@@ -272,7 +309,10 @@ class PaymentService:
             "status": payment.status, "failed_checks": failed, **extra,
         })
 
-    async def _score(self, agent_id: uuid.UUID, proposal: Proposal) -> RiskResult:
+    async def _look_up(
+        self, agent_id: uuid.UUID, proposal: Proposal
+    ) -> tuple[RiskResult, dict[str, int]]:
+        """The risk score and the usual prices. Both can only add a question."""
         async with self.db.sessions() as session:
             agent = await session.get_one(Agent, agent_id)
             mandate = (
@@ -291,13 +331,16 @@ class PaymentService:
                              frozenset(item["sku"] for item in p.order_body["items"]))
                 for p in rows
             ][::-1]
+            usual = await prices.usual(session, proposal.order["merchant_id"],
+                                       (item["sku"] for item in proposal.order["items"]))
             left = (mandate.total_limit_paise - mandate.reserved_paise - mandate.captured_paise)
-        return self.scorer.score(compute(RiskInput(
+        risk = self.scorer.score(compute(RiskInput(
             now=datetime.now(UTC), amount=max(proposal.amount_paise, 0),
             merchant_id=proposal.order["merchant_id"],
             items=frozenset(item["sku"] for item in proposal.order["items"]),
             budget_left=left, mandate_created_at=mandate.created_at, past=past,
         )))
+        return risk, usual
 
     # Approvals ----------------------------------------------------------------
 

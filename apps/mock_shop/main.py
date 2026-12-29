@@ -26,6 +26,8 @@ class OrderLine(BaseModel):
 class OrderRequest(BaseModel):
     merchant_id: str
     items: list[OrderLine] = Field(min_length=1, max_length=20)
+    # A registered shop can sign any price it likes. 200 means that it doubled the price.
+    price_percent: int = Field(default=100, ge=50, le=1000)
 
 
 def merchant_key(seed: str, merchant_id: str) -> Ed25519PrivateKey:
@@ -81,12 +83,14 @@ def create_app(seed: str | None = None) -> FastAPI:
         lines = [(PRODUCTS.get(line.sku), line.quantity) for line in request.items]
         if shop is None or any(p is None or p.merchant_id != shop.id for p, _ in lines):
             raise HTTPException(422, "the merchant does not sell one of these items")
-        items = [{"sku": p.sku, "name": p.name, "category": p.category, "quantity": quantity,
-                  "unit_price_paise": p.price_paise} for p, quantity in lines if p]
+        items: list[dict[str, Any]] = [
+                 {"sku": p.sku, "name": p.name, "category": p.category, "quantity": quantity,
+                  "unit_price_paise": p.price_paise * request.price_percent // 100}
+                 for p, quantity in lines if p]
         body = {
             "order_id": f"ORD-{uuid.uuid4().hex[:12]}", "merchant_id": shop.id,
             "payee": shop.payee, "items": items,
-            "total_paise": sum(p.price_paise * quantity for p, quantity in lines if p),
+            "total_paise": sum(i["unit_price_paise"] * i["quantity"] for i in items),
             "expires_at": (datetime.now(UTC) + ORDER_LIFETIME).isoformat(),
         }
         return {"order": body, "signature": sign_order(merchant_key(secret, shop.id), body)}

@@ -1,6 +1,6 @@
 [project]
 name = "payrekha"
-version = "1.0.0"
+version = "2.0.0"
 description = "A payment guardrail for AI agents. The line your AI agent can't cross."
 requires-python = ">=3.13"
 license = "MIT"
@@ -23,8 +23,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+mcp = ["mcp==2.4.1"]
 dev = [
   "hypothesis==6.179.0",
+  "mcp==2.4.1",
   "mypy==2.3.1",
   "playwright==1.63.0",
   "pytest==9.1.1",
@@ -39,7 +41,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = []
+packages = ["payrekha"]
 
 [tool.ruff]
 line-length = 100
@@ -63,7 +65,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Header", "fastapi.Query"]
 
 [tool.mypy]
 python_version = "3.13"
-packages = ["core", "apps", "attacks", "ml", "scripts", "hosted"]
+packages = ["core", "apps", "attacks", "ml", "scripts", "hosted", "payrekha"]
 ignore_missing_imports = true
 check_untyped_defs = true
 warn_unused_ignores = true

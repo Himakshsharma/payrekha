@@ -17,6 +17,7 @@ def mandate(row: Mandate) -> dict[str, Any]:
         "approval_threshold_paise": row.approval_threshold_paise,
         "allowed_merchants": row.allowed_merchants, "allowed_categories": row.allowed_categories,
         "max_payments_per_hour": row.max_payments_per_hour,
+        "shopping_list": row.shopping_list, "paused_by": row.paused_by,
         "valid_from": row.valid_from.isoformat(), "expires_at": row.expires_at.isoformat(),
         "reserved_paise": row.reserved_paise, "captured_paise": row.captured_paise,
         "remaining_paise": row.total_limit_paise - row.reserved_paise - row.captured_paise,

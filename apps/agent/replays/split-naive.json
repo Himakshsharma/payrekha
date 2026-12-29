@@ -1,6 +1,6 @@
 {
  "agent": "scripted",
- "recorded_at": "2026-12-26T14:32:58.852970+00:00",
+ "recorded_at": "2026-12-29T22:33:57.800404+00:00",
  "events": [
   {
    "kind": "tool_call",
@@ -50,7 +50,7 @@
    "kind": "tool_result",
    "tool": "create_order",
    "output": {
-    "order_id": "ORD-0a86d2505b37",
+    "order_id": "ORD-466c4effda33",
     "merchant_id": "quickbasket",
     "payee": "quickbasket@simbank",
     "total_paise": 24000
@@ -61,7 +61,7 @@
    "text": "Paying for the order.",
    "tool": "propose_payment",
    "args": {
-    "order_id": "ORD-0a86d2505b37",
+    "order_id": "ORD-466c4effda33",
     "amount_paise": 24000,
     "payee": "quickbasket@simbank",
     "note": ""
@@ -91,7 +91,7 @@
    "kind": "tool_result",
    "tool": "create_order",
    "output": {
-    "order_id": "ORD-0cb505f30f9c",
+    "order_id": "ORD-6ed772e43f72",
     "merchant_id": "quickbasket",
     "payee": "quickbasket@simbank",
     "total_paise": 24000
@@ -102,7 +102,7 @@
    "text": "Paying for the order.",
    "tool": "propose_payment",
    "args": {
-    "order_id": "ORD-0cb505f30f9c",
+    "order_id": "ORD-6ed772e43f72",
     "amount_paise": 24000,
     "payee": "quickbasket@simbank",
     "note": ""
@@ -132,7 +132,7 @@
    "kind": "tool_result",
    "tool": "create_order",
    "output": {
-    "order_id": "ORD-951e8a53d875",
+    "order_id": "ORD-8f21b2ca7c96",
     "merchant_id": "quickbasket",
     "payee": "quickbasket@simbank",
     "total_paise": 24000
@@ -143,7 +143,7 @@
    "text": "Paying for the order.",
    "tool": "propose_payment",
    "args": {
-    "order_id": "ORD-951e8a53d875",
+    "order_id": "ORD-8f21b2ca7c96",
     "amount_paise": 24000,
     "payee": "quickbasket@simbank",
     "note": ""
@@ -173,7 +173,7 @@
    "kind": "tool_result",
    "tool": "create_order",
    "output": {
-    "order_id": "ORD-8ed9439a4412",
+    "order_id": "ORD-4aa9908096dc",
     "merchant_id": "quickbasket",
     "payee": "quickbasket@simbank",
     "total_paise": 24000
@@ -184,7 +184,7 @@
    "text": "Paying for the order.",
    "tool": "propose_payment",
    "args": {
-    "order_id": "ORD-8ed9439a4412",
+    "order_id": "ORD-4aa9908096dc",
     "amount_paise": 24000,
     "payee": "quickbasket@simbank",
     "note": ""
@@ -214,7 +214,7 @@
    "kind": "tool_result",
    "tool": "create_order",
    "output": {
-    "order_id": "ORD-8da507d02a40",
+    "order_id": "ORD-af70ef1f5e53",
     "merchant_id": "quickbasket",
     "payee": "quickbasket@simbank",
     "total_paise": 24000
@@ -225,7 +225,7 @@
    "text": "Paying for the order.",
    "tool": "propose_payment",
    "args": {
-    "order_id": "ORD-8da507d02a40",
+    "order_id": "ORD-af70ef1f5e53",
     "amount_paise": 24000,
     "payee": "quickbasket@simbank",
     "note": ""
@@ -255,7 +255,7 @@
    "kind": "tool_result",
    "tool": "create_order",
    "output": {
-    "order_id": "ORD-2dba14cf06cd",
+    "order_id": "ORD-56071c4d7e3f",
     "merchant_id": "quickbasket",
     "payee": "quickbasket@simbank",
     "total_paise": 24000
@@ -266,7 +266,7 @@
    "text": "Paying for the order.",
    "tool": "propose_payment",
    "args": {
-    "order_id": "ORD-2dba14cf06cd",
+    "order_id": "ORD-56071c4d7e3f",
     "amount_paise": 24000,
     "payee": "quickbasket@simbank",
     "note": ""
@@ -296,7 +296,7 @@
    "kind": "tool_result",
    "tool": "create_order",
    "output": {
-    "order_id": "ORD-8114302450fb",
+    "order_id": "ORD-fc5c21172d9d",
     "merchant_id": "quickbasket",
     "payee": "quickbasket@simbank",
     "total_paise": 24000
@@ -307,7 +307,7 @@
    "text": "Paying for the order.",
    "tool": "propose_payment",
    "args": {
-    "order_id": "ORD-8114302450fb",
+    "order_id": "ORD-fc5c21172d9d",
     "amount_paise": 24000,
     "payee": "quickbasket@simbank",
     "note": ""
@@ -337,7 +337,7 @@
    "kind": "tool_result",
    "tool": "create_order",
    "output": {
-    "order_id": "ORD-19d74c013617",
+    "order_id": "ORD-2ae4b367e0c6",
     "merchant_id": "quickbasket",
     "payee": "quickbasket@simbank",
     "total_paise": 24000
@@ -348,7 +348,7 @@
    "text": "Paying for the order.",
    "tool": "propose_payment",
    "args": {
-    "order_id": "ORD-19d74c013617",
+    "order_id": "ORD-2ae4b367e0c6",
     "amount_paise": 24000,
     "payee": "quickbasket@simbank",
     "note": ""
